@@ -17,11 +17,16 @@
 .home-cols ::deep .tile-split b { color: var(--mud-palette-text-primary); font-variant-numeric: tabular-nums; }
 
 /* Bounty quests */
+.home-cols ::deep .bq-head,
+.home-cols ::deep .home-missions,
+.home-cols ::deep .home-notices { scroll-margin-top: calc(var(--mud-appbar-height, 64px) + 16px); }
 .home-cols ::deep .bq-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.home-cols ::deep .bq-force { display: inline-flex; align-items: center; }
 .home-cols ::deep .bq-head .mud-switch { margin-inline-end: 0; }
 .home-cols ::deep .bq-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 6px; }
-.home-cols ::deep .bq-cost { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-inline-end: 4px; }
+.home-cols ::deep .bq-cost { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-inline: 4px 2px; }
 .home-cols ::deep .bq-cost img { width: 100%; height: 100%; object-fit: contain; }
+.home-cols ::deep .bq-cost-text { margin-inline-start: 4px; }
 .home-cols ::deep .bq-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px; border-bottom: 1px dashed var(--mud-palette-lines-default); }
 .home-cols ::deep .bq-row:last-child { border-bottom: 0; }
 .home-cols ::deep .bq-rarity { display: grid; place-items: center; flex: none; min-width: 38px; height: 22px; padding: 0 4px; border-radius: 7px; background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font-size: .6875rem; font-weight: 800; letter-spacing: .04em; }
@@ -54,40 +59,37 @@ html[data-theme="dark"] .home-cols ::deep .bq-rarity.is-lr { color: #F08DB5; }
 
 /* Notices: cap at ~10 rows with an internal scroll so the right column doesn't run ~1900px below the others. */
 .home-cols ::deep .home-notices .mud-tabs-panels { max-height: 480px; overflow-y: auto; overscroll-behavior: contain; }
-/* Narrow: one column; the character first, then what you act on (quick actions, entries) and its output, then the rest. */
-@media (max-width: 899.98px) {
-    .home-cols { align-items: stretch; }
-    .home-cols ::deep .mud-card { min-width: 0; }
-    .home-cols ::deep .home-hero { order: 1; }
-    .home-cols ::deep .home-quick { order: 2; }
-    .home-cols ::deep .home-entries { order: 3; }
-    .home-cols ::deep .dashboard-output { order: 4; }
-    .home-cols ::deep .home-missions { order: 5; }
-    .home-cols ::deep .growth-card { order: 6; }
-    .home-cols ::deep .home-notices { order: 7; }
-    .home-cols ::deep .home-debug { order: 8; }
-    .home-cols ::deep .hero-name { font-size: 1.1875rem; }
-}
 /* Keep the badge dot fully inside the icon box. */
 .home-cols ::deep .entry-dot { top: 3px; right: 3px; }
 /* Bounty is a sub-section of the MyPage card: lighter title than the card header (mockup hierarchy). */
 .home-cols ::deep .bq-head .panel-title { gap: 6px; font-size: .9375rem; }
 .home-cols ::deep .bq-head .panel-title-icon { width: 20px; height: 20px; padding: 0; background: transparent; }
-/* Quick-action tabs: hairline between tab bar and buttons. */
+/* Quick-action tabs: hairline between tab bar and buttons, plus lightweight group labels inside the Daily tab. */
 .home-cols ::deep .home-quick .quick-actions-tabs > .mud-tabs-tabbar { width: 100%; padding-bottom: 10px; border-bottom: 1px solid var(--mud-palette-lines-default); }
+.home-cols ::deep .quick-action-groups { display: flex; flex-direction: column; gap: 14px; }
+.home-cols ::deep .quick-action-group { display: flex; flex-direction: column; gap: 6px; }
+.home-cols ::deep .quick-action-group-title { color: var(--app-text-3); font-size: .71875rem; font-weight: 650; letter-spacing: .04em; line-height: 1.3; }
+/* Keep Clear right-aligned if the Execution Output card header wraps on narrow screens or longer locales. */
+.home-cols ::deep .dashboard-output .output-clear-btn { margin-inline-start: auto; }
 /* Debug card has no content under its header while collapsed: match the top padding so the switch row is centred. */
 .home-cols ::deep .home-debug .mud-card-header { padding-bottom: 18px; }
 /* Wide (diamond) tile has a 44px icon vs 36px: shift it so all tile icons share one centre axis (12px pad - 4px). */
 /* ...and close the gap by the same 4px so tile text left edges line up too (8+44+6 = 12+36+10). */
 .home-cols ::deep .tile.is-wide { padding-inline-start: 8px; gap: 6px; }
 /* Bounty sync: same tonal chip as the buttons beside it, not a bare icon; a square at their 32px height (40px on touch, below). */
-.home-cols ::deep .bq-actions .mud-icon-button { width: 32px; height: 32px; background: var(--mud-palette-background-gray); border-radius: var(--mud-default-borderradius); }
-/* No bounty data yet: a centred sync under the actions says how to load the list. */
-/* MyPage grid, denser: 6 columns in the ~411px desktop card (11 entries = 6/5), fewer when narrower; 56px tile, 44px sprite,
-   one-line 12px label with ellipsis (full name in title). */
-.home-cols ::deep .entries { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px 6px; }
-.home-cols ::deep .entry { gap: 6px; padding: 2px; font-size: .75rem; }
-.home-cols ::deep .entry-art { width: 56px; height: 56px; padding: 6px; }
+.home-cols ::deep .bq-actions .mud-icon-button { width: 32px; height: 32px; background: var(--mud-palette-background-gray); border-radius: 10px; }
+/* Status Overview grid: 5 columns in the desktop card (10 entries = 5x2), 4 on phones; interactive links keep subtle
+   chip framing while read-only status indicators sit directly on the card surface. */
+.home-cols ::deep .entries { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px 6px; }
+.home-cols ::deep .entry { width: 100%; margin: 0; padding: 4px 1px; border: 0; border-radius: 12px; background: transparent; gap: 6px; color: var(--mud-palette-text-secondary); font-family: inherit; font-size: .75rem; line-height: 1.3; text-decoration: none; cursor: default; }
+.home-cols ::deep .entry-art { box-sizing: border-box; width: 56px; height: 56px; padding: 6px; background: transparent; }
+.home-cols ::deep .entry.is-link { color: var(--mud-palette-text-primary); cursor: pointer; transition: color .15s; }
+.home-cols ::deep .entry.is-link .entry-art { border: 1px solid var(--mud-palette-lines-default); background: var(--mud-palette-background-gray); transition: background-color .15s, border-color .15s, transform .15s; }
+.home-cols ::deep .entry.is-link:active .entry-art { background: var(--app-selected-background); transform: translateY(0); }
+@media (hover: hover) and (pointer: fine) {
+    .home-cols ::deep .entry.is-link:hover { color: var(--mud-palette-primary); }
+    .home-cols ::deep .entry.is-link:hover .entry-art { border-color: color-mix(in srgb, var(--mud-palette-primary) 30%, transparent); background: var(--app-selected-background); transform: translateY(-1px); }
+}
 .home-cols ::deep .entry > span:last-child { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media (max-width: 599.98px) { .home-cols ::deep .entries { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* Wide diamond tile at 390: let the free/paid split shrink, not the big number (it clipped by ~2px in en). */
@@ -99,9 +101,27 @@ html[data-theme="dark"] .home-cols ::deep .bq-rarity.is-lr { color: #F08DB5; }
 }
 /* Notice separators: a real top border on a square top edge; the old box-shadow on a 10px radius curled up at both ends. */
 .home-cols ::deep .notice-row + .notice-row { border-top: 1px solid var(--mud-palette-lines-default); border-start-start-radius: 0; border-start-end-radius: 0; box-shadow: none; }
-/* One chip height across the quick card: 36px like the header buttons (touch keeps the 40px from site.css). */
+/* One chip height across the quick card: 36px like the header buttons (touch keeps the 40px from site.css); form submit stays 40px to match MudSelect. */
 .home-cols ::deep .home-quick .quick-action-list .mud-button { min-height: 36px; }
+.home-cols ::deep .home-quick .quick-action-form > .mud-button { min-height: 40px; }
 @media (pointer: coarse) { .home-cols ::deep .home-quick .quick-action-list .mud-button { min-height: 40px; } }
+/* Single column (matches site.css @container app-main): character first, then quick actions, entries and output, then the rest. */
+@container app-main (max-width: 699.98px) {
+    .home-cols { align-items: stretch; }
+    .home-cols ::deep .mud-card { min-width: 0; }
+    .home-cols ::deep .home-hero { order: 1; }
+    .home-cols ::deep .home-quick { order: 2; }
+    .home-cols ::deep .home-entries { order: 3; }
+    .home-cols ::deep .dashboard-output { order: 4; }
+    .home-cols ::deep .home-missions { order: 5; }
+    .home-cols ::deep .growth-card { order: 6; }
+    .home-cols ::deep .home-notices { order: 7; }
+    .home-cols ::deep .home-debug { order: 8; }
+}
+@media (max-width: 899.98px) {
+    .home-cols ::deep .hero-name { font-size: 1.1875rem; }
+    .home-cols ::deep .home-debug .mud-card-header { padding-bottom: 12px; }
+}
 /* Phones: keep Sync User Info + Login on one row with Character Info down to 360px (including wider mobile CJK fonts). */
 @media (max-width: 599.98px) {
     .home-cols ::deep .home-hero .mud-card-header { column-gap: 4px; }
@@ -111,8 +131,11 @@ html[data-theme="dark"] .home-cols ::deep .bq-rarity.is-lr { color: #F08DB5; }
     .home-cols ::deep .home-hero .mud-card-header > .mud-paper .mud-button-text { padding-inline: 6px; }
     .home-cols ::deep .home-hero .mud-card-header > .mud-paper .mud-button-icon-start { margin-inline: -2px 4px; }
 }
-/* Phones: small currency tiles get ~16px more for the number so 8-digit balances (99,999,999) stay inside the tile. */
+/* Phones: small currency tiles get ~16px more for the number so 8-digit balances (99,999,999) stay inside the tile,
+   and the wide diamond tile scales to 36px so both share the exact same icon centre (24px) and text left edge (46px). */
 @media (max-width: 430px) {
+    .home-cols ::deep .tile.is-wide { padding-inline-start: 6px; gap: 4px; }
+    .home-cols ::deep .tile.is-wide .tile-art { width: 36px; height: 36px; }
     .home-cols ::deep .tile:not(.is-wide) { gap: 8px; padding-inline: 10px 8px; }
     .home-cols ::deep .tile:not(.is-wide) .tile-art { width: 28px; height: 28px; }
     .home-cols ::deep .tile:not(.is-wide) .tile-value { font-size: .9375rem; }

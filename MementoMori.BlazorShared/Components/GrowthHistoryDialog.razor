@@ -16,7 +16,9 @@
                     </span>
                 </div>
                 @{
-                    var snaps = Events.Where(e => e.Kind == "Snapshot" && e.Values != null && e.Time >= DateTimeOffset.UtcNow.AddDays(-_days)).ToList();
+                    var now = DateTimeOffset.UtcNow;
+                    var rangeStart = now.AddDays(-_days);
+                    var snaps = Events.Where(e => e.Kind == "Snapshot" && e.Values != null && e.Time >= rangeStart).ToList();
                 }
                 @if (snaps.Count < 2 || snaps[^1].Time - snaps[0].Time < TimeSpan.FromHours(1))
                 {
@@ -24,15 +26,45 @@
                 }
                 else
                 {
-                    var t0 = DateTimeOffset.UtcNow.AddDays(-_days).ToUnixTimeSeconds();
-                    var span = (double) (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - t0);
+                    var t0 = rangeStart.ToUnixTimeSeconds();
+                    var span = (double) (now.ToUnixTimeSeconds() - t0);
+                    var bp = SeriesRange(snaps, "BattlePower");
+                    var tower = SeriesRange(snaps, "TowerInfinite");
+                    var bpDelta = bp.End - bp.Start;
+                    var towerDelta = tower.End - tower.Start;
                     <svg class="growth-chart" viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="@ResourceStrings.GrowthTrend">
                         <polyline class="is-bp" points="@Points(snaps, "BattlePower", t0, span)" vector-effect="non-scaling-stroke"/>
                         <polyline class="is-tower" points="@Points(snaps, "TowerInfinite", t0, span)" vector-effect="non-scaling-stroke"/>
                     </svg>
+                    <div class="growth-axis">
+                        <span title="@rangeStart.ToLocalTime().ToString("d", CultureInfo.CurrentUICulture)">@rangeStart.ToLocalTime().ToString("MM-dd")</span>
+                        <span title="@now.ToLocalTime().ToString("d", CultureInfo.CurrentUICulture)">@now.ToLocalTime().ToString("MM-dd")</span>
+                    </div>
                     <div class="growth-legend">
-                        <span><i class="is-bp"></i>@ResourceStrings.GrowthBattlePowerTop5 <b>@Compact(Last(snaps, "BattlePower"))</b></span>
-                        <span><i class="is-tower"></i>@Tr("[CommonHeaderTowerBattleLabel]") <b>@Last(snaps, "TowerInfinite")</b></span>
+                        <span class="growth-legend-item" title="@(bp.HasData ? $"{bp.Start:N0} → {bp.End:N0} ({FormatDelta(bpDelta, false)})" : null)">
+                            <i class="is-bp"></i>@ResourceStrings.GrowthBattlePowerTop5
+                            @if (bp.HasData)
+                            {
+                                <b>@Compact(bp.Start) → @Compact(bp.End)</b>
+                                <span class="growth-delta @DeltaClass(bpDelta)">(@FormatDelta(bpDelta, true))</span>
+                            }
+                            else
+                            {
+                                <b>0</b>
+                            }
+                        </span>
+                        <span class="growth-legend-item">
+                            <i class="is-tower"></i>@Tr("[CommonHeaderTowerBattleLabel]")
+                            @if (tower.HasData)
+                            {
+                                <b>@tower.Start → @tower.End</b>
+                                <span class="growth-delta @DeltaClass(towerDelta)">(@FormatDelta(towerDelta, false))</span>
+                            }
+                            else
+                            {
+                                <b>0</b>
+                            }
+                        </span>
                     </div>
                 }
             </div>
@@ -87,7 +119,33 @@
         ("equipment", ResourceStrings.GrowthFilterEquipment), ("progress", ResourceStrings.GrowthFilterProgress)
     ];
 
-    private static long Last(List<GrowthEvent> snaps, string key) => snaps.LastOrDefault(s => s.Values!.ContainsKey(key))?.Values![key] ?? 0;
+    private static (bool HasData, long Start, long End) SeriesRange(List<GrowthEvent> snaps, string key)
+    {
+        long start = 0, end = 0;
+        var hasData = false;
+        foreach (var s in snaps)
+        {
+            if (s.Values != null && s.Values.TryGetValue(key, out var val))
+            {
+                if (!hasData)
+                {
+                    start = val;
+                    hasData = true;
+                }
+                end = val;
+            }
+        }
+        return (hasData, start, end);
+    }
+
+    private static string? DeltaClass(long delta) => delta > 0 ? "is-up" : delta < 0 ? "is-down" : null;
+
+    private static string FormatDelta(long delta, bool compact)
+    {
+        if (delta == 0) return "0";
+        var abs = Math.Abs(delta);
+        return (delta > 0 ? "+" : "−") + (compact ? Compact(abs) : abs.ToString("N0"));
+    }
 
     // each series is scaled to its own min..max, so the two lines show shape, not comparable magnitudes
     private static string Points(List<GrowthEvent> snaps, string key, long t0, double span)

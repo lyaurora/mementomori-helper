@@ -1,0 +1,18 @@
+.notice-body {
+    max-height: min(68dvh, calc(100dvh - 180px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-inline-end: 4px;
+    font-size: .875rem;
+    line-height: 1.65;
+    color: var(--mud-palette-text-primary);
+    overflow-wrap: anywhere;
+}
+.notice-body ::deep img { max-width: 100%; height: auto; border-radius: 8px; }
+.notice-body ::deep a { color: var(--mud-palette-primary); text-decoration: underline; }
+.notice-body ::deep p { margin: 0 0 .65rem; }
+.notice-body ::deep p:last-child { margin-bottom: 0; }
+.notice-body ::deep table { max-width: 100%; border-collapse: collapse; }
+@media (max-height: 500px) {
+    .notice-body { max-height: calc(100dvh - 140px); }
+}

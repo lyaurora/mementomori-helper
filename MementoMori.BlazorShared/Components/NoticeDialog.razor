@@ -1,0 +1,22 @@
+@using MementoMori.Common.Localization
+
+<MudDialog Class="notice-detail-dialog">
+    <DialogContent>
+        <div class="notice-body">
+            @((MarkupString)(MainText ?? string.Empty))
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Close">@ResourceStrings.Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter]
+    public string? MainText { get; set; }
+
+    private void Close() => MudDialog.Close();
+}

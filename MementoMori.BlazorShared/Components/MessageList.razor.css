@@ -1,4 +1,12 @@
+/* Empty placeholder matches .growth-empty. */
+.msg-empty { padding: 12px 14px; border-radius: 12px; background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font-size: .8125rem; }
 /* Timeline: keep a clear gap between dot and text, and centre the dot on the first text line (5px pad + 21.6px line).
-   Line: 1.5px wide at x=4.75 (centre 5.5); dot: 11px border-box at x=0 (centre 5.5). */
+   Line: 1.5px wide at x=4.75 (centre 5.5); dot: 11px border-box at x=0 (centre 5.5).
+   Top padding keeps short lists clear of the top fade mask while overflowing logs fade smoothly at the scroll edge. */
+.msg-log ::deep .execution-messages.mud-simple-table tbody { padding-top: 10px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px); mask-image: linear-gradient(to bottom, transparent 0, #000 14px); }
 .msg-log ::deep .execution-messages.mud-simple-table td { padding: 5px 0 5px 24px; background-position: 4.75px 0; }
 .msg-log ::deep .execution-messages.mud-simple-table td::before { box-sizing: border-box; left: 0; top: 10.3px; width: 11px; height: 11px; }
+/* flex-column-reverse renders :first-child (newest) at the bottom and :last-child (oldest) at the top. */
+.msg-log ::deep .execution-messages.mud-simple-table tr:first-child td { background-size: 1.5px 15px; }
+.msg-log ::deep .execution-messages.mud-simple-table tr:last-child td { background-position: 4.75px 15px; background-size: 1.5px calc(100% - 15px); }
+.msg-log ::deep .execution-messages.mud-simple-table tr:only-child td { background: none; }

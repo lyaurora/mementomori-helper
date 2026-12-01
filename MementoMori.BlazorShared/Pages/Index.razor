@@ -137,42 +137,62 @@ else
             <MudCardContent>
                 <MudTabs Class="quick-actions-tabs" Position="Position.Top" MinimumTabWidth="20px">
                     <MudTabPanel Text="@Tr("[MissionTabName2]")">
-                        <div class="quick-action-content quick-action-list">
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.GetLoginBonus">@Tr("[MyPageButtonLoginBonusLabel]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.GetVipGift">@Tr("[VipDailyRewardLabelFormat]", Funcs.UserSyncData?.UserStatusDtoInfo?.Vip)</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.ReceiveMonthlyBoost">@Tr("[CommonMonthlyBoosterLabel]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.GetAutoBattleReward">@Tr("[AutoBattleRewardInfoRewardLabel]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.BulkTransferFriendPoint">@Tr("[ItemName9]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.PresentReceiveItem">@Tr("[MyPagePresentBoxButtonTitle]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.ReinforcementEquipmentOneTime">@ResourceStrings.ReinforceEquipmentOnce</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.BattleBossQuick">@Tr("[BattleTypeBoss]") @Tr("[GuildRaidMultipleCleanup]", 3)</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.InfiniteTowerQuick">@Tr("[CommonHeaderTowerBattleLabel]") @Tr("[GuildRaidMultipleCleanup]", 3)</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.PvpAuto">@Tr("[CommonHeaderLocalPvpLabel]") @Tr("[BattleTypeAuto]") @Tr("[CommonTimesFormat]", 5)</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.LegendLeagueAuto">@Tr("[CommonHeaderGlobalPvpLabel]") @Tr("[BattleTypeAuto]") @Tr("[CommonTimesFormat]", 10)</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.BossHishSpeedBattle">@Tr("[GachaFree]") @Tr("[AutoBattleButtonQuickForward]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.FreeGacha">@Tr("[GachaFree]") @Tr("[CommonFooterGachaButtonLabel]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.GuildCheckin">@Tr("[MissionName533]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.GuildRaid">@Tr("[CommonHeaderGuildRaidLabel]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.OpenGuildRaid">@Tr("[GuildRaidReleaseConfirmTitle]")</MudButton>
-                            @* <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.SetupLocalGvgDefense">@($"{Tr("[CommonHeaderGvgLabel]")} {ResourceStrings.Deploy_defense}")</MudButton> *@
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.ReceiveGvgReward">@($"{Tr("[CommonHeaderGvgLabel]")} {Tr("[GuildRewardTitle]")}")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoLocalRaid">@Tr("[CommonHeaderLocalRaidLabel]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoGuildTower">@Tr("[GuildTowerTitle]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.BountyQuestRewardAuto">@Tr("[CommonHeaderBountyQuestLabel]") @Tr("[BountyQuestAllReceive]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.BountyQuestStartAuto">@Tr("[CommonHeaderBountyQuestLabel]") @Tr("[BountyQuestAutoPlacement]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoBuyShopItem">@ResourceStrings.ShopAutoBuyItems</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoUseItems">@ResourceStrings.UseNormalItems</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoRankUpCharacter">@Tr("[CharacterRankUpBulkButton]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.ReadAllMemories">@Tr("[CharacterDetailMemory]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.ReceiveAchievementReward">@Tr("[AchieveRankingAchievementTargetLabel]")</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoBookSort">@ResourceStrings.AutoBookSort</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.UseFriendCode">@Tr("[InputFriendCodeEnabled]")</MudButton>
+                        <div class="quick-action-content quick-action-groups">
+                            <div class="quick-action-group">
+                                <div class="quick-action-group-title">@ResourceStrings.QuickGroupDaily</div>
+                                <div class="quick-action-list">
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.GetLoginBonus">@Tr("[MyPageButtonLoginBonusLabel]")</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.GetVipGift">@Tr("[VipDailyRewardLabelFormat]", Funcs.UserSyncData?.UserStatusDtoInfo?.Vip)</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.ReceiveMonthlyBoost">@Tr("[CommonMonthlyBoosterLabel]")</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.GetAutoBattleReward">@Tr("[AutoBattleRewardInfoRewardLabel]")</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.BulkTransferFriendPoint">@Tr("[ItemName9]")</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.PresentReceiveItem">@Tr("[MyPagePresentBoxButtonTitle]")</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.FreeGacha">@Tr("[GachaFree]") @Tr("[CommonFooterGachaButtonLabel]")</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.BountyQuestRewardAuto">@Tr("[CommonHeaderBountyQuestLabel]") @Tr("[BountyQuestAllReceive]")</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.BountyQuestStartAuto">@Tr("[CommonHeaderBountyQuestLabel]") @Tr("[BountyQuestAutoPlacement]")</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.ReceiveAchievementReward">@Tr("[AchieveRankingAchievementTargetLabel]")</MudButton>
+                                </div>
+                            </div>
+                            <div class="quick-action-group">
+                                <div class="quick-action-group-title">@ResourceStrings.QuickGroupBattle</div>
+                                <div class="quick-action-list">
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.BossHishSpeedBattle">@Tr("[GachaFree]") @Tr("[AutoBattleButtonQuickForward]")</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.BattleBossQuick">@Tr("[BattleTypeBoss]") @Tr("[GuildRaidMultipleCleanup]", 3)</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.InfiniteTowerQuick">@Tr("[CommonHeaderTowerBattleLabel]") @Tr("[GuildRaidMultipleCleanup]", 3)</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.PvpAuto">@Tr("[CommonHeaderLocalPvpLabel]") @Tr("[BattleTypeAuto]") @Tr("[CommonTimesFormat]", 5)</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.LegendLeagueAuto">@Tr("[CommonHeaderGlobalPvpLabel]") @Tr("[BattleTypeAuto]") @Tr("[CommonTimesFormat]", 10)</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoLocalRaid">@Tr("[CommonHeaderLocalRaidLabel]")</MudButton>
+                                </div>
+                            </div>
+                            <div class="quick-action-group">
+                                <div class="quick-action-group-title">@ResourceStrings.QuickGroupGuild</div>
+                                <div class="quick-action-list">
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.GuildCheckin">@Tr("[MissionName533]")</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.GuildRaid">@Tr("[CommonHeaderGuildRaidLabel]")</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.OpenGuildRaid">@Tr("[GuildRaidReleaseConfirmTitle]")</MudButton>
+                                    @* <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.SetupLocalGvgDefense">@($"{Tr("[CommonHeaderGvgLabel]")} {ResourceStrings.Deploy_defense}")</MudButton> *@
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.ReceiveGvgReward">@($"{Tr("[CommonHeaderGvgLabel]")} {Tr("[GuildRewardTitle]")}")</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoGuildTower">@Tr("[GuildTowerTitle]")</MudButton>
+                                </div>
+                            </div>
+                            <div class="quick-action-group">
+                                <div class="quick-action-group-title">@ResourceStrings.QuickGroupGrowthShop</div>
+                                <div class="quick-action-list">
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.ReinforcementEquipmentOneTime">@ResourceStrings.ReinforceEquipmentOnce</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoRankUpCharacter">@Tr("[CharacterRankUpBulkButton]")</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoUseItems">@ResourceStrings.UseNormalItems</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoBuyShopItem">@ResourceStrings.ShopAutoBuyItems</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.ReadAllMemories">@Tr("[CharacterDetailMemory]")</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoBookSort">@ResourceStrings.AutoBookSort</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.UseFriendCode">@Tr("[InputFriendCodeEnabled]")</MudButton>
+                                </div>
+                            </div>
                         </div>
                     </MudTabPanel>
                     <MudTabPanel Text="@Tr("[ItemBoxButtonBulkCasting]")">
                         <div class="quick-action-content quick-action-list">
-                            <MudButton Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoEquipmentMatchlessInheritance">@ResourceStrings.AutoMatchlessInheritance</MudButton>
-                            <MudButton Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoEquipmentLegendInheritance">@ResourceStrings.AutoLegendInheritance</MudButton>
+                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoEquipmentMatchlessInheritance">@ResourceStrings.AutoMatchlessInheritance</MudButton>
+                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoEquipmentLegendInheritance">@ResourceStrings.AutoLegendInheritance</MudButton>
                         </div>
                     </MudTabPanel>
                     <MudTabPanel Text="@Tr("[PlayerRankingTypeStage]")">
@@ -184,12 +204,12 @@ else
                                     <MudSelectItem T="long" Value="quest.Id">@quest.Memo</MudSelectItem>
                                 }
                             </MudSelect>
-                            <MudButton Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" OnClick="() => Funcs.AutoBossRequest(selectedTargetQuerstId)">@Tr("[BattleTypeBoss]") @Tr("[BattleTypeAuto]")</MudButton>
+                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" OnClick="() => Funcs.AutoBossRequest(selectedTargetQuerstId)">@Tr("[BattleTypeBoss]") @Tr("[BattleTypeAuto]")</MudButton>
                         </div>
                     </MudTabPanel>
                     <MudTabPanel Text="@Tr("[CommonHeaderDungeonBattleLabel]")">
                         <div class="quick-action-content quick-action-list">
-                            <MudButton Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoDungeonBattle">@Tr("[CommonHeaderDungeonBattleLabel]") @Tr("[BattleTypeAuto]")</MudButton>
+                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.AutoDungeonBattle">@Tr("[CommonHeaderDungeonBattleLabel]") @Tr("[BattleTypeAuto]")</MudButton>
                         </div>
                     </MudTabPanel>
                     <MudTabPanel Text="@Tr("[CommonHeaderTowerBattleLabel]")">
@@ -212,7 +232,7 @@ else
                                     }
                                 </MudSelect>
                             }
-                            <MudButton Variant="Variant.Filled" Disabled="@(Funcs.IsQuickActionExecuting || Funcs.SelectedAutoTowerType == TowerType.None)" OnClick="() => Funcs.AutoInfiniteTowerRequest(selectedTargetTowerLayer)">@Tr("[CommonHeaderTowerBattleLabel]") @Tr("[BattleTypeAuto]")</MudButton>
+                            <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@(Funcs.IsQuickActionExecuting || Funcs.SelectedAutoTowerType == TowerType.None)" OnClick="() => Funcs.AutoInfiniteTowerRequest(selectedTargetTowerLayer)">@Tr("[CommonHeaderTowerBattleLabel]") @Tr("[BattleTypeAuto]")</MudButton>
                         </div>
                     </MudTabPanel>
                     <MudTabPanel Text="@Tr("[CommonForgedLabel]")">
@@ -223,8 +243,8 @@ else
                     {
                         <MudTabPanel Text="Debug">
                             <div class="quick-action-content quick-action-list">
-                                <MudButton Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.Debug">Debug</MudButton>
-                                <MudButton Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.LogDebug">LogTest</MudButton>
+                                <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.Debug">Debug</MudButton>
+                                <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.LogDebug">LogTest</MudButton>
                             </div>
                         </MudTabPanel>
                     }
@@ -246,20 +266,21 @@ else
     <div class="col">
         <MudCard Class="home-entries">
             <MudCardHeader Class="justify-space-between">
-                <MudText Class="panel-title"><MudIcon Class="panel-title-icon" Icon="@Icons.Material.Outlined.Home"/><span>@Tr("[CommonFooterHomeButtonLabel]")</span></MudText>
+                <MudText Class="panel-title"><MudIcon Class="panel-title-icon" Icon="@Icons.Material.Outlined.Home"/><span>@ResourceStrings.StatusOverview</span></MudText>
                 <MudButton Variant="Variant.Text" Size="Size.Small" @onclick="Funcs.GetMyPage" StartIcon="@Icons.Material.Filled.Sync">@ResourceStrings.Sync</MudButton>
             </MudCardHeader>
             <MudCardContent>
                 <div class="entries">
                     @Entry(Atlas.GetItemIcon(ItemType.FriendPoint, 1), 0, Funcs.Mypage?.ExistNewFriendPointTransfer ?? false, Tr("[ItemName9]"))
-                    @Entry(Atlas.GetMypageIcon(16), 16, Funcs.Mypage?.ExistNewPrivateChat ?? false, Tr("[CommonHeaderChatLabel]"))
-                    @Entry(Atlas.GetMypageIcon(21), 21, Funcs.Mypage?.ExistNotReceivedBountyQuestReward ?? false, Tr("[CommonHeaderBountyQuestLabel]"))
-                    @Entry(Atlas.GetMypageIcon(1), 1, Funcs.Mypage?.ExistNotReceivedMissionReward ?? false, Tr("[MyPageMenuButtonMissionLabel]"))
+                    @Entry(Atlas.GetMypageIcon(16), 16, Funcs.Mypage?.ExistNewPrivateChat ?? false, Tr("[CommonHeaderChatLabel]"), href: "Chat")
+                    @Entry(Atlas.GetMypageIcon(21), 21, Funcs.Mypage?.ExistNotReceivedBountyQuestReward ?? false, Tr("[CommonHeaderBountyQuestLabel]"), scrollSelector: ".bq-head")
+                    @Entry(Atlas.GetMypageIcon(1), 1, Funcs.Mypage?.ExistNotReceivedMissionReward ?? false, Tr("[MyPageMenuButtonMissionLabel]"), scrollSelector: ".home-missions")
                     @Entry(Atlas.GetMypageIcon(13), 13, Funcs.IsNotClearDungeonBattleMap, Tr("[CommonHeaderDungeonBattleLabel]"))
                     @Entry(Atlas.GetMypageIcon(4), 4, Funcs.UserSyncData?.PresentCount > 0, Tr("[MyPageMenuButtonPresentBoxLabel]"))
                     @foreach (var info in Funcs.Mypage?.MypageInfo?.MypageIconInfos ?? new List<MypageIconInfo>())
                     {
-                        @Entry(Atlas.GetMypageIcon(info.ImageId), info.ImageId, info.IsDisplayBadge, (MarkupString)Tr(info.IconNameKey))
+                        var (href, scrollSelector) = EntryTarget(info.TransferDetailInfo?.TransferSpotType);
+                        @Entry(Atlas.GetMypageIcon(info.ImageId), info.ImageId, info.IsDisplayBadge, (MarkupString)Tr(info.IconNameKey), href, scrollSelector)
                     }
                 </div>
                 <MudDivider Class="my-4"/>
@@ -267,17 +288,27 @@ else
                     <MudText Class="panel-title"><MudIcon Class="panel-title-icon" Icon="@Icons.Material.Outlined.Explore"/><span>@Tr("[CommonHeaderBountyQuestLabel]")</span></MudText>
                     @if (GameConfig.Value.BountyQuestAuto.TargetItems.Count > 0)
                     {
-                        <MudSwitch T="bool" Color="Color.Primary" @bind-Value="@Funcs.BountyRequestForceAll" Label="@ResourceStrings.ForceDispatch"></MudSwitch>
+                        <span class="bq-force" title="@ResourceStrings.ForceDispatchHint">
+                            <MudSwitch T="bool" Color="Color.Primary" @bind-Value="@Funcs.BountyRequestForceAll" Label="@ResourceStrings.ForceDispatch"></MudSwitch>
+                        </span>
                     }
                 </div>
                 <div class="bq-actions">
                     <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.BountyQuestRewardAuto">@Tr("[BountyQuestAllReceive]")</MudButton>
                     <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.BountyQuestStartAuto">@Tr("[BountyQuestAutoPlacement]")</MudButton>
-                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="RemakeBounty">
-                        <span class="bq-cost">@if (diamondIcon != null) {<img src="@diamondIcon" @key="diamondIcon" width="18" height="18" loading="lazy" decoding="async" alt="" onerror="this.remove()">}</span>
-                        @Tr("[CommonAlternativesItemFormat]", Tr("[CommonCurrencyName]"), 20)
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="RemakeBounty" title="@($"{ResourceStrings.BountyRefresh} · {Tr("[CommonAlternativesItemFormat]", Tr("[CommonCurrencyName]"), 20)}")">
+                        @ResourceStrings.BountyRefresh
+                        @if (diamondIcon != null)
+                        {
+                            <span class="bq-cost"><img src="@diamondIcon" @key="diamondIcon" width="18" height="18" loading="lazy" decoding="async" alt="" onerror="this.remove()"></span>
+                            <span>20</span>
+                        }
+                        else
+                        {
+                            <span class="bq-cost-text">@Tr("[CommonAlternativesItemFormat]", Tr("[CommonCurrencyName]"), 20)</span>
+                        }
                     </MudButton>
-                    <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Sync" aria-label="@ResourceStrings.Sync" @onclick="SyncBounty"/>
+                    <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Sync" aria-label="@ResourceStrings.Sync" title="@ResourceStrings.Sync" @onclick="SyncBounty"/>
                 </div>
                 <BountyQuestList/>
             </MudCardContent>
@@ -286,7 +317,7 @@ else
         <MudCard Class="dashboard-output">
             <MudCardHeader Class="justify-space-between">
                 <MudText Class="panel-title"><MudIcon Class="panel-title-icon" Icon="@Icons.Material.Outlined.Terminal"/><span>@ResourceStrings.ExecutionOutput <span class="panel-scope">@LocalOffsetLabel</span></span></MudText>
-                <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Outlined.DeleteSweep" Disabled="@(!_hasLogs)" @onclick="ClearLogs">@ResourceStrings.Clear</MudButton>
+                <MudButton Class="output-clear-btn" Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Outlined.DeleteSweep" Disabled="@(!_hasLogs)" @onclick="ClearLogs">@ResourceStrings.Clear</MudButton>
             </MudCardHeader>
             <MudCardContent>
                 <MessageList/>
@@ -463,13 +494,37 @@ else
         }
     }
 
-    private void ShowNotice(NoticeInfo context)
+    private Task ShowNotice(NoticeInfo noticeInfo)
     {
-        var options = new DialogOptions()
+        var parameters = new DialogParameters<NoticeDialog>
         {
-            CloseOnEscapeKey = true
+            { x => x.MainText, noticeInfo.MainText }
         };
-        DialogService.ShowMessageBoxAsync(context.Title, (MarkupString) context.MainText, Tr("[CommonOkLabel]"), options: options);
+        var options = new DialogOptions
+        {
+            CloseButton = true,
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.Small,
+            FullWidth = true
+        };
+        return DialogService.ShowAsync<NoticeDialog>(noticeInfo.Title, parameters, options);
+    }
+
+    private async Task ScrollToAsync(string selector)
+    {
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("mementoScrollIntoView", selector);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (TaskCanceledException)
+        {
+        }
+        catch (JSException)
+        {
+        }
     }
 
     private async Task ShowPlayerList()
@@ -564,17 +619,60 @@ else
         [16] = (0.4, 11.7), [20] = (0, 14.1), [21] = (-0.4, 10.2), [39] = (-0.8, 11.3),
     };
 
-    private RenderFragment Entry(string? icon, long mypageId, bool dot, object name) => __builder =>
+    private static (string? Href, string? ScrollSelector) EntryTarget(TransferSpotType? spot) => spot switch
+    {
+        TransferSpotType.Chat => ("Chat", null),
+        TransferSpotType.GachaCase => ("Gacha", null),
+        TransferSpotType.TradeShop => ("Shop", null),
+        TransferSpotType.Character => ("Character", null),
+        TransferSpotType.Guild or TransferSpotType.GuildRaid => ("Guild", null),
+        TransferSpotType.BountyQuest => (null, ".bq-head"),
+        TransferSpotType.Notice => (null, ".home-notices"),
+        TransferSpotType.BeginnerMission or TransferSpotType.ComebackMission or TransferSpotType.NewCharacterMission
+            or TransferSpotType.EventMission or TransferSpotType.PanelMission or TransferSpotType.CollabMission => (null, ".home-missions"),
+        _ => (null, null)
+    };
+
+    // Only set title when the label is long enough to potentially ellipsize inside a ~58px cell.
+    private static string? EntryTooltip(string plainLabel)
+    {
+        var width = 0;
+        foreach (var ch in plainLabel)
+        {
+            width += ch >= '\u2E80' ? 2 : 1;
+            if (width > 8) return plainLabel;
+        }
+        return null;
+    }
+
+    private RenderFragment EntryContent(string? icon, string? nudge, bool dot, object name, string label, string? title) => __builder =>
+    {
+        <span class="entry-art">
+            @if (icon != null) {<img src="@icon" @key="icon" style="@nudge" width="44" height="44" loading="lazy" decoding="async" alt="" onerror="this.remove()">}
+            @if (dot) {<span class="entry-dot"></span>}
+        </span>
+        <span title="@title">@(name is MarkupString ? (MarkupString)label : label)</span>
+    };
+
+    private RenderFragment Entry(string? icon, long mypageId, bool dot, object name, string? href = null, string? scrollSelector = null) => __builder =>
     {
         var nudge = EntryNudge.TryGetValue(mypageId, out var n) ? FormattableString.Invariant($"transform:translate({n.X}%,{n.Y}%)") : null;
-        <div class="entry">
-            <span class="entry-art">
-                @if (icon != null) {<img src="@icon" @key="icon" style="@nudge" width="44" height="44" loading="lazy" decoding="async" alt="" onerror="this.remove()">}
-                @if (dot) {<span class="entry-dot"></span>}
-            </span>
-            @{ var label = name.ToString()?.Replace("<br>", " ") ?? ""; }
-            <span title="@System.Text.RegularExpressions.Regex.Replace(label, "<[^>]*>", "")">@(name is MarkupString ? (MarkupString)label : label)</span>
-        </div>
+        var label = name.ToString()?.Replace("<br>", " ") ?? "";
+        var plainLabel = System.Text.RegularExpressions.Regex.Replace(label, "<[^>]*>", "");
+        var title = EntryTooltip(plainLabel);
+        if (!string.IsNullOrEmpty(href))
+        {
+            <a class="entry is-link" href="@href">@EntryContent(icon, nudge, dot, name, label, title)</a>
+        }
+        else if (!string.IsNullOrEmpty(scrollSelector))
+        {
+            var target = scrollSelector;
+            <button type="button" class="entry is-link" @onclick="() => ScrollToAsync(target)">@EntryContent(icon, nudge, dot, name, label, title)</button>
+        }
+        else
+        {
+            <div class="entry">@EntryContent(icon, nudge, dot, name, label, title)</div>
+        }
     };
 
     private RenderFragment NoticeList(IEnumerable<NoticeInfo>? notices) => __builder =>
