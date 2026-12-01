@@ -69,6 +69,11 @@ public partial class MementoMoriFuncs : ReactiveObject, IDisposable
     [Reactive]
     public GetMypageResponse Mypage { get; private set; }
 
+    public DateTimeOffset MypageUpdatedAt { get; private set; }
+    public DateTimeOffset MissionInfoUpdatedAt { get; private set; }
+    public DateTimeOffset BountyQuestUpdatedAt { get; private set; }
+    private int _homeRefreshing;
+
     [Reactive]
     public BountyQuestGetListResponse BountyQuestResponseInfo { get; private set; }
 
@@ -364,9 +369,66 @@ public partial class MementoMoriFuncs : ReactiveObject, IDisposable
     }
 
 
+    public async Task RefreshMyPageAsync(CancellationToken cancellationToken = default)
+    {
+        var response = await GetResponse<GetMypageRequest, GetMypageResponse>(
+            new GetMypageRequest {LanguageType = NetworkManager.LanguageType}, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        Mypage = response;
+        MypageUpdatedAt = DateTimeOffset.UtcNow;
+    }
+
     public async Task GetMyPage()
     {
-        await ExecuteQuickAction(async (log, token) => { Mypage = await GetResponse<GetMypageRequest, GetMypageResponse>(new GetMypageRequest {LanguageType = NetworkManager.LanguageType}); });
+        await ExecuteQuickAction(async (log, token) => { await RefreshMyPageAsync(token); });
+    }
+
+    /// <summary>
+    /// Refreshes cached Home snapshots (MyPage badges, Bounty Quests, Missions) when older than <paramref name="maxAge"/>.
+    /// Single-flight per account and skipped while a quick action or scheduled job is running.
+    /// </summary>
+    public async Task RefreshHomeIfStaleAsync(TimeSpan maxAge, CancellationToken cancellationToken = default)
+    {
+        if (!LoginOk || IsQuickActionExecuting) return;
+        if (Interlocked.CompareExchange(ref _homeRefreshing, 1, 0) != 0) return;
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (MypageUpdatedAt == default || now - MypageUpdatedAt >= maxAge)
+                await RunStep(() => RefreshMyPageAsync(cancellationToken));
+
+            if (!LoginOk || cancellationToken.IsCancellationRequested || IsQuickActionExecuting) return;
+            if (IsBountyQuestAvailable && (BountyQuestUpdatedAt == default || now - BountyQuestUpdatedAt >= maxAge))
+                await RunStep(() => GetBountyRequestInfo(cancellationToken));
+
+            if (!LoginOk || cancellationToken.IsCancellationRequested || IsQuickActionExecuting) return;
+            if (MissionInfoUpdatedAt == default || now - MissionInfoUpdatedAt >= maxAge)
+                await RunStep(() => GetMissionInfo(cancellationToken));
+        }
+        finally
+        {
+            Volatile.Write(ref _homeRefreshing, 0);
+        }
+
+        async Task RunStep(Func<Task> step)
+        {
+            try
+            {
+                await step();
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (ApiErrorException e) when (e.ErrorCode is ErrorCode.CommonNoSession or ErrorCode.CommonLoggedInAnotherDevice)
+            {
+                // LoginOk was already cleared and error logged by GetResponse; stop remaining steps.
+            }
+            catch (Exception e)
+            {
+                _logger.LogDebug(e, "Background Home refresh step failed");
+            }
+        }
     }
 
     public async Task Debug()
@@ -425,6 +487,7 @@ public partial class MementoMoriFuncs : ReactiveObject, IDisposable
             if (GameConfig.AutoJob.AutoFreeGacha) await FreeGacha();
             if (GameConfig.AutoJob.AutoUseItems) await AutoUseItems();
             if (GameConfig.AutoJob.AutoRankUpCharacter) await AutoRankUpCharacter();
+            await GetMyPage();
         });
     }
 }

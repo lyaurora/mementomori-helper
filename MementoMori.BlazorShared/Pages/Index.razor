@@ -294,7 +294,7 @@ else
                     }
                 </div>
                 <div class="bq-actions">
-                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.BountyQuestRewardAuto">@Tr("[BountyQuestAllReceive]")</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="@Funcs.IsQuickActionExecuting" @onclick="RewardBountyAndRefresh">@Tr("[BountyQuestAllReceive]")</MudButton>
                     <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="@Funcs.BountyQuestStartAuto">@Tr("[BountyQuestAutoPlacement]")</MudButton>
                     <MudButton Size="Size.Small" Variant="Variant.Filled" Disabled="@Funcs.IsQuickActionExecuting" @onclick="RemakeBounty" title="@($"{ResourceStrings.BountyRefresh} · {Tr("[CommonAlternativesItemFormat]", Tr("[CommonCurrencyName]"), 20)}")">
                         @ResourceStrings.BountyRefresh
@@ -412,8 +412,8 @@ else
                 {
                 }
             }));
-            // Notices fail while logged out (no API host yet); load them again once a login succeeds.
-            TrackAccountSubscription(funcs.WhenAnyValue(f => f.LoginOk).Skip(1).Where(ok => ok && _interactive).Subscribe(_ => InvokeAsync(LoadNotices)));
+            // Home data (notices & stale badges/bounty/missions) fails while logged out (no API host yet); reload once login succeeds.
+            TrackAccountSubscription(funcs.WhenAnyValue(f => f.LoginOk).Skip(1).Where(ok => ok && _interactive).Subscribe(_ => InvokeAsync(LoadHomeData)));
         }
         catch (Exception e)
         {
@@ -423,8 +423,8 @@ else
         {
             await InvokeAsync(StateHasChanged);
         }
-        // Don't block the account-switch queue on network I/O; LoadNotices is account-scoped and catches everything.
-        if (_interactive) _ = LoadNotices();
+        // Don't block the account-switch queue on network I/O; LoadHomeData is account-scoped and catches everything.
+        if (_interactive) _ = LoadHomeData();
     }
 
     private static string LocalOffsetLabel
@@ -461,8 +461,10 @@ else
         return _debugJson.Json;
     }
 
-    // Claim missions, then the activity-medal tiers they unlock (as the jobs do). One outer action: an error in the first
-    // step is logged by its own nested action and the second still runs; 取消 cancels the shared token and stops both.
+    private static readonly TimeSpan HomeRefreshInterval = TimeSpan.FromMinutes(2);
+
+    // Claim missions, then the activity-medal tiers they unlock (as the jobs do), and refresh MyPage badges. One outer action:
+    // an error in the first step is logged by its own nested action and the next still runs; 取消 cancels the shared token.
     private Task CompleteMissionsAndMedals()
     {
         var funcs = Funcs; // the selected account may change while this runs
@@ -470,6 +472,17 @@ else
         {
             await funcs.CompleteMissions();
             await funcs.RewardMissonActivity();
+            await funcs.GetMyPage();
+        });
+    }
+
+    private Task RewardBountyAndRefresh()
+    {
+        var funcs = Funcs;
+        return funcs.ExecuteQuickAction(async (_, _) =>
+        {
+            await funcs.BountyQuestRewardAuto();
+            await funcs.GetMyPage();
         });
     }
 
@@ -478,20 +491,40 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender) { _interactive = true; await LoadNotices(); }
+        if (firstRender) { _interactive = true; await LoadHomeData(); }
     }
 
-    private async Task LoadNotices()
+    private Task LoadNotices() => LoadNoticesCore(CreateAccountCancellation());
+
+    private async Task LoadNoticesCore(CancellationToken token)
     {
         alertMessage = string.Empty;
-        if (!Funcs.LoginOk) return; // reloaded by the LoginOk subscription once logged in
-        var token = CreateAccountCancellation();
-        try { await Funcs.GetNoticeInfoList(token); }
+        var funcs = Funcs;
+        if (!funcs.LoginOk) return;
+        try
+        {
+            await funcs.GetNoticeInfoList(token);
+        }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception e)
         {
             if (!token.IsCancellationRequested) { alertMessage = e.Message; await InvokeAsync(StateHasChanged); }
         }
+    }
+
+    private async Task LoadHomeData()
+    {
+        var funcs = Funcs;
+        if (!funcs.LoginOk) return; // reloaded by the LoginOk subscription once logged in
+        var token = CreateAccountCancellation();
+        await LoadNoticesCore(token);
+
+        if (token.IsCancellationRequested || !funcs.LoginOk) return;
+        try
+        {
+            await funcs.RefreshHomeIfStaleAsync(HomeRefreshInterval, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
     private Task ShowNotice(NoticeInfo noticeInfo)

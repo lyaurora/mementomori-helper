@@ -38,6 +38,7 @@ public partial class HourlyJob : IJob
             if (_gameConfig.Value.AutoJob.AutoReadMemories) await account.Funcs.ReadAllMemories();
             if (_gameConfig.Value.AutoJob.AutoFreeGacha) await account.Funcs.FreeGacha();
             if (_gameConfig.Value.AutoJob.AutoUseItems) await account.Funcs.AutoUseItems();
+            await account.Funcs.GetMyPage();
         }, context.CancellationToken, jobName: context.JobDetail.Key.Name, retryAfterRelogin: true);
     }
 }

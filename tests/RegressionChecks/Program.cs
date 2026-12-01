@@ -124,7 +124,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("upstream ports: tower remaining sweeps, optional WeeklyTopics, text fallback, freebies/toggles, LocalRaid options and BattleLog summary", CheckUpstreamPortedFixes),
     ("guild overview, player profile/friend/block APIs, BookSort automation, PathBase and platform theme sync", CheckGuildProfileBookSortAndPathBase),
     ("5.3.0 web-store dialog protocol", Check530Protocol),
-    ("execution log clear action", CheckExecutionLogClear)
+    ("execution log clear action", CheckExecutionLogClear),
+    ("home stale refresh, single-flight dedup and logout timestamp reset", CheckHomeStaleRefresh)
 };
 var runDir = Directory.CreateTempSubdirectory("mementomori-checks-");
 var originalCwd = Directory.GetCurrentDirectory();
@@ -2609,6 +2610,94 @@ static Task CheckExecutionLogClear()
     funcs.ClearLogs();
     Require(funcs.MesssageList.Count == 0 && changeCount == beforeClear + 1, "ClearLogs did not clear MesssageList cleanly");
     return Task.CompletedTask;
+}
+
+static async Task CheckHomeStaleRefresh()
+{
+    var (network, funcs) = CreateOfflineAccount();
+    Field(network, "_apiHost").SetValue(network, new Uri("http://offline.invalid/"));
+    var mypageCalls = 0;
+    var missionCalls = 0;
+    var guildCalls = 0;
+    var mypageGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var mypageEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var gateFirst = false;
+
+    using var client = new HttpClient(new Handler(async (req, ct) =>
+    {
+        var p = req.RequestUri!.AbsolutePath;
+        if (p.EndsWith("/user/getMypage"))
+        {
+            var n = Interlocked.Increment(ref mypageCalls);
+            if (gateFirst && n == 1)
+            {
+                mypageEntered.TrySetResult();
+                await mypageGate.Task.WaitAsync(ct);
+            }
+            return MsgPackResponse(new MementoMori.Ortega.Share.Data.ApiInterface.User.GetMypageResponse
+            {
+                ExistNotReceivedMissionReward = n == 1,
+                MypageInfo = new() { MypageIconInfos = [] }
+            });
+        }
+        if (p.EndsWith("/guildInfo/getGuildId"))
+        {
+            Interlocked.Increment(ref guildCalls);
+            return MsgPackResponse(new MementoMori.Ortega.Share.Data.ApiInterface.Guild.GetGuildIdResponse { GuildId = 0 });
+        }
+        if (p.EndsWith("/mission/getMissionInfo"))
+        {
+            Interlocked.Increment(ref missionCalls);
+            return MsgPackResponse(new MementoMori.Ortega.Share.Data.ApiInterface.Mission.GetMissionInfoResponse
+            {
+                MissionInfoDict = new Dictionary<MissionGroupType, MementoMori.Ortega.Share.Data.Mission.MissionInfo>()
+            });
+        }
+        throw new InvalidOperationException($"Unexpected request: {p}");
+    }));
+    ReplaceClient(network, "_httpClient", client);
+
+    // 1. Logged out: must not call any API.
+    funcs.LoginOk = false;
+    await funcs.RefreshHomeIfStaleAsync(TimeSpan.FromMinutes(2));
+    Require(mypageCalls == 0 && missionCalls == 0, "RefreshHomeIfStaleAsync fired while logged out");
+
+    // 2. Single-flight + initial stale refresh when logged in.
+    funcs.LoginOk = true;
+    gateFirst = true;
+    var first = funcs.RefreshHomeIfStaleAsync(TimeSpan.FromMinutes(2));
+    await mypageEntered.Task;
+    var duplicate = funcs.RefreshHomeIfStaleAsync(TimeSpan.FromMinutes(2));
+    await duplicate; // skipped immediately while first is in flight
+    mypageGate.TrySetResult();
+    await first;
+    Require(mypageCalls == 1 && missionCalls == 1 && guildCalls == 1, $"Expected 1 mypage/mission refresh, got mypage={mypageCalls} mission={missionCalls}");
+    Require(funcs.MypageUpdatedAt != default && funcs.MissionInfoUpdatedAt != default, "Freshness timestamps were not recorded");
+    Require(funcs.Mypage.ExistNotReceivedMissionReward, "First Mypage snapshot not applied");
+
+    // 3. Within maxAge: must be a no-op (zero extra API calls).
+    await funcs.RefreshHomeIfStaleAsync(TimeSpan.FromMinutes(2));
+    Require(mypageCalls == 1 && missionCalls == 1, "Fresh cache triggered redundant refresh");
+
+    // 4. Stale (maxAge = 0): refreshes and clears stale red dot.
+    await funcs.RefreshHomeIfStaleAsync(TimeSpan.Zero);
+    Require(mypageCalls == 2 && missionCalls == 2, "Stale cache did not refresh");
+    Require(!funcs.Mypage.ExistNotReceivedMissionReward, "Second Mypage snapshot did not clear red dot");
+
+    // 5. Logout clears freshness timestamps.
+    await funcs.Logout();
+    Require(funcs.MypageUpdatedAt == default && funcs.MissionInfoUpdatedAt == default && funcs.BountyQuestUpdatedAt == default,
+        "Logout did not reset Home freshness timestamps");
+}
+
+static HttpResponseMessage MsgPackResponse<T>(T body)
+{
+    var resp = new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+    {
+        Content = new ByteArrayContent(MessagePackSerializer.Serialize(body))
+    };
+    resp.Headers.Add("ortegastatuscode", "0");
+    return resp;
 }
 
 static void ReplaceClient(MementoNetworkManager network, string field, HttpClient replacement)

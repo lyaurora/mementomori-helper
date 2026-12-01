@@ -33,10 +33,10 @@ public partial class MementoMoriFuncs
         [BingoType.LeftColumn] = [0, 3, 6], [BingoType.CenterColumn] = [1, 4, 7], [BingoType.RightColumn] = [2, 5, 8],
     };
 
-    public async Task GetMissionInfo()
+    public async Task GetMissionInfo(CancellationToken cancellationToken = default)
     {
         var missionGroupTypes = new List<MissionGroupType> {MissionGroupType.Daily, MissionGroupType.Weekly, MissionGroupType.Main};
-        var response1 = await GetResponse<GetGuildIdRequest, GetGuildIdResponse>(new GetGuildIdRequest());
+        var response1 = await GetResponse<GetGuildIdRequest, GetGuildIdResponse>(new GetGuildIdRequest(), cancellationToken);
         if (response1.GuildId > 0)
         {
             var currentGuildMissionMb = GuildMissionTable.GetCurrentGuildMissionMB(TimeManager.ServerNow);
@@ -53,7 +53,7 @@ public partial class MementoMoriFuncs
         }
 
         // 活动面板折叠在 EventPortal / SubEventPortal 内时，同步展开检测其开放的任务组
-        foreach (var banner in await GetEventPortalBannersAsync())
+        foreach (var banner in await GetEventPortalBannersAsync(cancellationToken))
         {
             if (banner.TransferDetailInfo != null && MissionIconGroups.TryGetValue(banner.TransferDetailInfo.TransferSpotType, out var group) && !missionGroupTypes.Contains(group))
                 missionGroupTypes.Add(group);
@@ -61,8 +61,10 @@ public partial class MementoMoriFuncs
 
         try
         {
-            var response = await GetResponse<GetMissionInfoRequest, GetMissionInfoResponse>(new GetMissionInfoRequest {TargetMissionGroupList = missionGroupTypes});
+            var response = await GetResponse<GetMissionInfoRequest, GetMissionInfoResponse>(new GetMissionInfoRequest {TargetMissionGroupList = missionGroupTypes}, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             MissionInfoDict = response.MissionInfoDict;
+            MissionInfoUpdatedAt = DateTimeOffset.UtcNow;
         }
         catch (ApiErrorException e) when (e.ErrorCode is not (ErrorCode.CommonNoSession or ErrorCode.CommonLoggedInAnotherDevice))
         {
@@ -72,7 +74,7 @@ public partial class MementoMoriFuncs
             {
                 try
                 {
-                    var response = await GetResponse<GetMissionInfoRequest, GetMissionInfoResponse>(new GetMissionInfoRequest {TargetMissionGroupList = [group]});
+                    var response = await GetResponse<GetMissionInfoRequest, GetMissionInfoResponse>(new GetMissionInfoRequest {TargetMissionGroupList = [group]}, cancellationToken);
                     foreach (var (groupType, info) in response.MissionInfoDict ?? []) dict[groupType] = info;
                 }
                 catch (ApiErrorException ex) when (ex.ErrorCode is not (ErrorCode.CommonNoSession or ErrorCode.CommonLoggedInAnotherDevice))
@@ -81,7 +83,9 @@ public partial class MementoMoriFuncs
                 }
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             MissionInfoDict = dict;
+            MissionInfoUpdatedAt = DateTimeOffset.UtcNow;
         }
     }
 
@@ -116,6 +120,7 @@ public partial class MementoMoriFuncs
             }
 
             await ReceiveUnionMissionRewards();
+            if (claimedIds.Count > 0) await GetMissionInfo(token);
 
 
             async Task RewardMission()
@@ -272,7 +277,9 @@ public partial class MementoMoriFuncs
     {
         await ExecuteQuickAction(async (log, token) =>
         {
-            await GetMissionInfo();
+            if (MissionInfoDict == null || DateTimeOffset.UtcNow - MissionInfoUpdatedAt >= TimeSpan.FromSeconds(5))
+                await GetMissionInfo(token);
+            var claimedAny = false;
             foreach (var pair in MissionInfoDict ?? [])
             {
                 if (pair.Value.UserMissionActivityDtoInfo == null) continue;
@@ -290,6 +297,7 @@ public partial class MementoMoriFuncs
                 {
                     var response = await GetResponse<RewardMissionActivityRequest, RewardMissionActivityResponse>(new RewardMissionActivityRequest
                         {MissionGroupType = pair.Key, RequiredCount = maxRequiredCount});
+                    claimedAny = true;
                     response.RewardInfo?.ItemList?.PrintUserItems(log);
                     response.RewardInfo?.CharacterList?.PrintCharacterDtos(log);
                 }
@@ -298,6 +306,8 @@ public partial class MementoMoriFuncs
                     log(e.Message);
                 }
             }
+
+            if (claimedAny) await GetMissionInfo(token);
         });
     }
 

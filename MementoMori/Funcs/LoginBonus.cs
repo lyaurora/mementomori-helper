@@ -7,7 +7,7 @@ namespace MementoMori.Funcs;
 
 public partial class MementoMoriFuncs
 {
-    private async Task<List<EventPortalBannerInfo>> GetEventPortalBannersAsync()
+    private async Task<List<EventPortalBannerInfo>> GetEventPortalBannersAsync(CancellationToken cancellationToken = default)
     {
         var banners = new List<EventPortalBannerInfo>();
         var icons = Mypage?.MypageInfo?.MypageIconInfos;
@@ -24,7 +24,7 @@ public partial class MementoMoriFuncs
         {
             try
             {
-                var portal = await GetResponse<GetEventPortalRequest, GetEventPortalResponse>(new GetEventPortalRequest { TransferSpotType = portalType });
+                var portal = await GetResponse<GetEventPortalRequest, GetEventPortalResponse>(new GetEventPortalRequest { TransferSpotType = portalType }, cancellationToken);
                 if (portal.InsideEventPortalBannerInfo != null)
                     banners.AddRange(portal.InsideEventPortalBannerInfo.Where(b => b != null && b.IsOpen));
                 if (portal.OutsideEventPortalBannerInfo != null)

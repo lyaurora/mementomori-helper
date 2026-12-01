@@ -218,12 +218,14 @@ public partial class MementoMoriFuncs
         });
     }
 
-    public async Task<GetListResponse?> GetBountyRequestInfo()
+    public async Task<GetListResponse?> GetBountyRequestInfo(CancellationToken cancellationToken = default)
     {
         if (!IsBountyQuestAvailable) return null;
 
-        var response = await GetResponse<GetListRequest, GetListResponse>(new GetListRequest());
+        var response = await GetResponse<GetListRequest, GetListResponse>(new GetListRequest(), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         BountyQuestResponseInfo = response;
+        BountyQuestUpdatedAt = DateTimeOffset.UtcNow;
         return response;
     }
 

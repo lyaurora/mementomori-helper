@@ -98,11 +98,14 @@ public partial class MementoMoriFuncs
         {
             _loggedOut = true;
             LoginOk = false;
+            MypageUpdatedAt = default;
+            MissionInfoUpdatedAt = default;
+            BountyQuestUpdatedAt = default;
             if (_chat != null) await _chat.ResetAsync();
             LastLoginError = null;
             NextAutoLoginAttempt = default;
             _autoLoginFailures = 0;
-            await _timeZoneAwareJobRegister.DeregisterJobs(UserId);
+            if (_timeZoneAwareJobRegister != null) await _timeZoneAwareJobRegister.DeregisterJobs(UserId);
         });
     }
 
