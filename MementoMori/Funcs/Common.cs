@@ -231,6 +231,14 @@ public partial class MementoMoriFuncs : ReactiveObject, IDisposable
         }
     }
 
+    public void ClearLogs()
+    {
+        lock (MesssageList)
+        {
+            if (MesssageList.Count > 0) MesssageList.Clear();
+        }
+    }
+
     public async Task ExecuteQuickAction(Func<Action<string>, CancellationToken, Task> func, CancellationToken cancellationToken = default)
     {
         var nested = _ownsExecutionSemaphore.Value;

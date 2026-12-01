@@ -3265,5 +3265,8 @@ namespace MementoMori.Common.Localization {
         public static string AndroidKeepAliveTitle => ResourceManager.GetString("AndroidKeepAliveTitle", resourceCulture);
         public static string GuildGvgIntermission => ResourceManager.GetString("GuildGvgIntermission", resourceCulture);
         public static string GuildNoClaimableRewards => ResourceManager.GetString("GuildNoClaimableRewards", resourceCulture);
+        public static string AddAccount => ResourceManager.GetString("AddAccount", resourceCulture);
+        public static string Clear => ResourceManager.GetString("Clear", resourceCulture);
+        public static string NoAccountHint => ResourceManager.GetString("NoAccountHint", resourceCulture);
     }
 }

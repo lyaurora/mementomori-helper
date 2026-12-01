@@ -881,4 +881,7 @@
   <data name="AndroidKeepAliveTitle" xml:space="preserve"><value>MementoMori Helper is running</value></data>
   <data name="GuildGvgIntermission" xml:space="preserve"><value>Intermission</value></data>
   <data name="GuildNoClaimableRewards" xml:space="preserve"><value>No claimable rewards right now</value></data>
+  <data name="AddAccount" xml:space="preserve"><value>Add Account</value></data>
+  <data name="Clear" xml:space="preserve"><value>Clear</value></data>
+  <data name="NoAccountHint" xml:space="preserve"><value>No account configured yet. Go to Settings to add one.</value></data>
 </root>

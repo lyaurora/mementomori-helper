@@ -775,4 +775,7 @@
   <data name="AndroidKeepAliveTitle" xml:space="preserve"><value>MementoMori Helper 실행 중</value></data>
   <data name="GuildGvgIntermission" xml:space="preserve"><value>휴전 중</value></data>
   <data name="GuildNoClaimableRewards" xml:space="preserve"><value>현재 수령할 수 있는 보상이 없습니다</value></data>
+  <data name="AddAccount" xml:space="preserve"><value>계정 추가</value></data>
+  <data name="Clear" xml:space="preserve"><value>지우기</value></data>
+  <data name="NoAccountHint" xml:space="preserve"><value>아직 등록된 계정이 없습니다. 설정에서 계정을 추가해 주세요.</value></data>
 </root>

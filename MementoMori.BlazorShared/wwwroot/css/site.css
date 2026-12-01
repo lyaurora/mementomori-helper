@@ -111,6 +111,7 @@ button, input, textarea, select { font-family: inherit; }
 :is(.app-content, .mud-dialog) .mud-button[class*="-size-small"]:not(.mud-icon-button) { min-height: 32px; padding-inline: 12px; }
 @media (pointer: coarse) { :is(.app-content, .mud-dialog) :is(.mud-button, .mud-button[class*="-size-small"]):not(.mud-icon-button) { min-height: 40px; } }
 .app-content .mud-button:disabled, .mud-dialog .mud-button:disabled { color: var(--mud-palette-action-disabled); box-shadow: none; }
+:is(.app-content, .mud-dialog) .mud-button-text:disabled { background-color: transparent !important; }
 .app-content :is(button, a).mud-icon-button, .mud-dialog :is(button, a).mud-icon-button { border-radius: 10px; }
 /* Running indicator before a button's text: about the text height with a text-weight stroke (MudBlazor's Small is 24px, most of a
    32px button). Its viewBox only fits the default 3-unit stroke, so the thicker ring may draw past it. */

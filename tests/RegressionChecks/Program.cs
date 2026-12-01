@@ -123,7 +123,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("core sync merges, DisableAll deregistration, BattleLog/Bounty formatting, language persistence and stuck-present dedup", CheckCoreAndUiFixes),
     ("upstream ports: tower remaining sweeps, optional WeeklyTopics, text fallback, freebies/toggles, LocalRaid options and BattleLog summary", CheckUpstreamPortedFixes),
     ("guild overview, player profile/friend/block APIs, BookSort automation, PathBase and platform theme sync", CheckGuildProfileBookSortAndPathBase),
-    ("5.3.0 web-store dialog protocol", Check530Protocol)
+    ("5.3.0 web-store dialog protocol", Check530Protocol),
+    ("execution log clear action", CheckExecutionLogClear)
 };
 var runDir = Directory.CreateTempSubdirectory("mementomori-checks-");
 var originalCwd = Directory.GetCurrentDirectory();
@@ -2588,6 +2589,25 @@ static Task Check530Protocol()
         """{"DisplayTextKey":"[Legacy]"}"""));
     Require(legacyBanner.WebStoreDescriptionDialogDisplayType == WebStoreDescriptionDialogDisplayType.None,
         "Legacy ShopBannerInfo without WebStoreDescriptionDialogDisplayType did not default to None");
+    return Task.CompletedTask;
+}
+
+static Task CheckExecutionLogClear()
+{
+    var (_, funcs) = CreateOfflineAccount();
+    var changeCount = 0;
+    funcs.MesssageList.CollectionChanged += (_, _) => changeCount++;
+    funcs.ClearLogs();
+    Require(changeCount == 0 && funcs.MesssageList.Count == 0, "ClearLogs on empty list should be a no-op");
+    lock (funcs.MesssageList)
+    {
+        funcs.MesssageList.Insert(0, new LogEntry(DateTime.Now, "line 1", false));
+        funcs.MesssageList.Insert(0, new LogEntry(DateTime.Now, "line 2", true));
+    }
+    Require(funcs.MesssageList.Count == 2, "Expected two test log entries");
+    var beforeClear = changeCount;
+    funcs.ClearLogs();
+    Require(funcs.MesssageList.Count == 0 && changeCount == beforeClear + 1, "ClearLogs did not clear MesssageList cleanly");
     return Task.CompletedTask;
 }
 

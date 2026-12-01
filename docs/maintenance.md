@@ -102,7 +102,7 @@ Failed automatic login retries after 1, 2, 4, 8, then 15 minutes, capped at 15 m
 
 Settings shows each scheduled task's last start/end time, result and error. This is the latest in-memory result, reset when the process restarts. A failed action can be reported as partial failure while subsequent daily actions continue. Account selection belongs to each browser session; account data and scheduled work remain shared.
 
-Home **执行输出** keeps the newest 100 entries, each with a time and an error flag (`LogEntry`). The network layer no longer writes API errors there: `ApiErrorException` carries the API path, and whoever handles the exception logs one line. Only exceptions that reach the catch-all in `ExecuteQuickAction` or `AutoDungeonBattle` become red lines with the path. Code that catches `ApiErrorException` and should tell the user must therefore log it itself.
+Home **执行输出** keeps the newest 100 entries, each with a time and an error flag (`LogEntry`), and provides a header Clear action (`ClearLogs`). When no account is configured yet (`CurrentUserId <= 0`), Home shows an onboarding info banner linking directly to Settings instead of the login-required warning. The network layer no longer writes API errors there: `ApiErrorException` carries the API path, and whoever handles the exception logs one line. Only exceptions that reach the catch-all in `ExecuteQuickAction` or `AutoDungeonBattle` become red lines with the path. Code that catches `ApiErrorException` and should tell the user must therefore log it itself.
 
 The log-in banners on Home, Character, Items, Shop and Gacha are computed from the live `LoginOk`/`Logining` state, and these pages reload their data once a login succeeds, so no refresh is needed.
 

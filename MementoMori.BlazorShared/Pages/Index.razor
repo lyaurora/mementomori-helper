@@ -28,11 +28,25 @@
 
 <PageTitle>@Tr("[CommonFooterHomeButtonLabel]")</PageTitle>
 
-@* Login state is read live so the banner goes away as soon as a login succeeds; other errors only show once logged in. *@
-@{ var alert = Funcs.LoginOk ? alertMessage : Funcs.Logining ? null : ResourceStrings.PleaseLogin; }
-@if (!string.IsNullOrEmpty(alert))
+@if (AccountSelection.CurrentUserId <= 0)
 {
-    <MudAlert Class="mb-6" Severity="Severity.Warning">@alert</MudAlert>
+    <div class="home-no-account mb-6">
+        <MudAlert Severity="Severity.Info" ContentAlignment="HorizontalAlignment.Left">
+            <div class="home-no-account-row">
+                <span>@ResourceStrings.NoAccountHint</span>
+                <MudButton Href="Settings" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Rounded.PersonAdd">@ResourceStrings.AddAccount</MudButton>
+            </div>
+        </MudAlert>
+    </div>
+}
+else
+{
+    @* Login state is read live so the banner goes away as soon as a login succeeds; other errors only show once logged in. *@
+    var alert = Funcs.LoginOk ? alertMessage : Funcs.Logining ? null : ResourceStrings.PleaseLogin;
+    if (!string.IsNullOrEmpty(alert))
+    {
+        <MudAlert Class="mb-6" Severity="Severity.Warning">@alert</MudAlert>
+    }
 }
 @if (AccountSelection.CurrentUserId > 0)
 {
@@ -270,7 +284,10 @@
         </MudCard>
         <GrowthCard/>
         <MudCard Class="dashboard-output">
-            <MudCardHeader><MudText Class="panel-title"><MudIcon Class="panel-title-icon" Icon="@Icons.Material.Outlined.Terminal"/><span>@ResourceStrings.ExecutionOutput <span class="panel-scope">@LocalOffsetLabel</span></span></MudText></MudCardHeader>
+            <MudCardHeader Class="justify-space-between">
+                <MudText Class="panel-title"><MudIcon Class="panel-title-icon" Icon="@Icons.Material.Outlined.Terminal"/><span>@ResourceStrings.ExecutionOutput <span class="panel-scope">@LocalOffsetLabel</span></span></MudText>
+                <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Outlined.DeleteSweep" Disabled="@(!_hasLogs)" @onclick="ClearLogs">@ResourceStrings.Clear</MudButton>
+            </MudCardHeader>
             <MudCardContent>
                 <MessageList/>
             </MudCardContent>
@@ -334,6 +351,7 @@
     private long selectedTargetTowerLayer;
     string alertMessage = "";
     private bool _interactive;
+    private bool _hasLogs;
 
     private List<PlayerDataInfo> playerDataInfos = new();
 
@@ -344,10 +362,27 @@
         try
         {
             alertMessage = string.Empty;
+            var funcs = Funcs;
+            static bool HasLogs(MementoMori.Funcs.MementoMoriFuncs f) { lock (f.MesssageList) return f.MesssageList.Count > 0; }
+            _hasLogs = HasLogs(funcs);
             // Sample, not Throttle: Throttle starves while a job keeps changing properties; Sample renders the latest state at most 4x/s.
-            TrackAccountSubscription(Funcs.WhenAnyPropertyChanged().Sample(TimeSpan.FromMilliseconds(250)).Subscribe(_ => InvokeAsync(StateHasChanged)));
+            TrackAccountSubscription(funcs.WhenAnyPropertyChanged().Sample(TimeSpan.FromMilliseconds(250)).Subscribe(_ => InvokeAsync(StateHasChanged)));
+            TrackAccountSubscription(funcs.MesssageList.ObserveCollectionChanges().Subscribe(_ =>
+            {
+                try
+                {
+                    if (funcs != Funcs) return;
+                    var hasLogs = HasLogs(funcs);
+                    if (hasLogs == _hasLogs) return;
+                    _hasLogs = hasLogs;
+                    InvokeAsync(StateHasChanged);
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+            }));
             // Notices fail while logged out (no API host yet); load them again once a login succeeds.
-            TrackAccountSubscription(Funcs.WhenAnyValue(f => f.LoginOk).Skip(1).Where(ok => ok && _interactive).Subscribe(_ => InvokeAsync(LoadNotices)));
+            TrackAccountSubscription(funcs.WhenAnyValue(f => f.LoginOk).Skip(1).Where(ok => ok && _interactive).Subscribe(_ => InvokeAsync(LoadNotices)));
         }
         catch (Exception e)
         {
@@ -369,6 +404,8 @@
             return $"UTC{(offset < TimeSpan.Zero ? "-" : "+")}{offset:hh\\:mm}";
         }
     }
+
+    private void ClearLogs() => Funcs?.ClearLogs();
 
     private Task SyncBounty()
     {

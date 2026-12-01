@@ -881,4 +881,7 @@
   <data name="AndroidKeepAliveTitle" xml:space="preserve"><value>MementoMori 助手執行中</value></data>
   <data name="GuildGvgIntermission" xml:space="preserve"><value>休戰中</value></data>
   <data name="GuildNoClaimableRewards" xml:space="preserve"><value>目前暫無可領取獎勵</value></data>
+  <data name="AddAccount" xml:space="preserve"><value>新增帳號</value></data>
+  <data name="Clear" xml:space="preserve"><value>清空</value></data>
+  <data name="NoAccountHint" xml:space="preserve"><value>尚未新增帳號，請前往設定新增帳號。</value></data>
 </root>

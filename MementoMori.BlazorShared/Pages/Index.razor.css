@@ -1,3 +1,7 @@
+/* First-run onboarding banner when no account is configured yet. */
+.home-no-account ::deep .mud-alert-message { flex: 1; min-width: 0; }
+.home-no-account-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+
 /* Profile hero */
 .home-cols ::deep .hero-who { display: flex; align-items: center; gap: 16px; min-width: 0; }
 .home-cols ::deep .hero-who .player-avatar { border: 3px solid var(--mud-palette-surface); border-radius: 22px; box-shadow: 0 6px 16px -8px rgb(0 0 0 / .45); font-size: 1.75rem; }
