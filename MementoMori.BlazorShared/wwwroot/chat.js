@@ -1,12 +1,56 @@
+let observedElement = null;
+let resizeObserver = null;
+
+function syncMetrics(element) {
+    element.dataset.chatHeight = element.scrollHeight;
+    element.dataset.chatViewport = element.clientHeight;
+}
+
+function detachResizeObserver() {
+    if (resizeObserver) {
+        resizeObserver.disconnect();
+        resizeObserver = null;
+    }
+    observedElement = null;
+}
+
+function ensureResizeObserver(element) {
+    if (observedElement === element) return;
+    detachResizeObserver();
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    observedElement = element;
+    resizeObserver = new ResizeObserver(() => {
+        if (!element.isConnected) {
+            detachResizeObserver();
+            return;
+        }
+        if (!element.clientHeight) return;
+        const previousHeight = Number(element.dataset.chatHeight || 0);
+        const previousViewport = Number(element.dataset.chatViewport || element.clientHeight);
+        if (previousHeight > 0 && previousHeight - element.scrollTop - previousViewport < 64) {
+            element.scrollTop = element.scrollHeight;
+        }
+        syncMetrics(element);
+    });
+    resizeObserver.observe(element);
+}
+
+export function unfollowMessages() {
+    detachResizeObserver();
+}
+
 export function followMessages(element, mode) {
-    if (!element) return;
+    if (!element) {
+        detachResizeObserver();
+        return;
+    }
+    ensureResizeObserver(element);
     const previousHeight = Number(element.dataset.chatHeight || 0);
     const previousViewport = Number(element.dataset.chatViewport || element.clientHeight);
     if (mode === 'older') element.scrollTop += element.scrollHeight - previousHeight;
     else if (mode === 'end' || previousHeight - element.scrollTop - previousViewport < 64)
         element.scrollTop = element.scrollHeight;
-    element.dataset.chatHeight = element.scrollHeight;
-    element.dataset.chatViewport = element.clientHeight;
+    syncMetrics(element);
 }
 
 export function getAppearance() {

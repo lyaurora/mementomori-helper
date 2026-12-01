@@ -2,14 +2,14 @@
 @using MementoMori.Common.Localization
 @using MementoMori.Ortega.Share
 @using MementoMori.Ortega.Share.Data.Auth
-<MudDialog>
+<MudDialog ActionsClass="flex-wrap">
     <DialogContent>
         <MudList T="PlayerDataInfo" ReadOnly="false" @bind-SelectedValue="playerDataInfo.PlayerDataInfo">
             @* No "selected: name" subheader: the highlighted row already says it. *@
             @foreach (var info in PlayerDataInfos)
             {
                 <MudListItem Value="info">
-                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
+                    <MudStack Row="true" AlignItems="AlignItems.Baseline" Wrap="Wrap.Wrap" Spacing="1">
                         <MudText Typo="Typo.h6">@info.Name</MudText>
                         <MudText Typo="Typo.subtitle1">@Tr("[CommonPlayerRankFormat]", info.PlayerRank)</MudText>
                         <MudText Typo="Typo.body1">@Tr($"[TimeServerName{info.WorldId / 1000}]") @Tr("[CommonWorldFormat]", info.WorldId % 1000)</MudText>
@@ -20,6 +20,7 @@
     </DialogContent>
     <DialogActions>
         <MudSwitch @bind-Value="playerDataInfo.AutoLoginThisWorld" Color="Color.Primary">@ResourceStrings.Automatically_select_this_world_when_auto_logging_in</MudSwitch>
+        <MudButton OnClick="Cancel">@Tr("[CommonCancelLabel]")</MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ConfirmSelection">@Masters.TextResourceTable.Get("[CommonDecisionLabel]")</MudButton>
     </DialogActions>
 </MudDialog>
@@ -37,6 +38,11 @@
     protected override void OnParametersSet()
     {
         playerDataInfo.PlayerDataInfo = PlayerDataInfos.MaxBy(d => d.LastLoginTime);
+    }
+
+    private void Cancel()
+    {
+        MudDialog.Cancel();
     }
 
     private void ConfirmSelection()

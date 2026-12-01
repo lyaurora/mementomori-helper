@@ -10,14 +10,65 @@
 <PageTitle>@Tr("[CommonHeaderChatLabel]")</PageTitle>
 
 <div class="chat-page">
-    <div class="chat-heading">
-        <MudText Typo="Typo.h5">@Tr("[CommonHeaderChatLabel]")</MudText>
-        <span class="chat-status" role="status" data-testid="chat-status">
-            <span class="chat-status-dot @(_snapshot.Connected ? "connected" : "")"></span>@_snapshot.Status
-        </span>
-        <MudSpacer />
-        <MudButton OnClick="Reconnect" Disabled="@(!Funcs.LoginOk)" StartIcon="@Icons.Material.Filled.Refresh">@ResourceStrings.Reconnect</MudButton>
-        <MudButton OnClick="() => _showSettings = !_showSettings" data-testid="chat-settings-toggle" Disabled="@_restoreChannel" StartIcon="@Icons.Material.Filled.TextFields">@Tr("[ChatSettingDialogTitle]")</MudButton>
+    <div class="chat-top">
+        <div class="chat-heading-wrap">
+            <div class="chat-heading">
+                <div class="chat-heading-info">
+                    <MudText Typo="Typo.h5">@Tr("[CommonHeaderChatLabel]")</MudText>
+                    <span class="chat-status" role="status" data-testid="chat-status">
+                        <span class="chat-status-dot @(_snapshot.Connected ? "connected" : "")"></span>@_snapshot.Status
+                    </span>
+                </div>
+                <MudSpacer />
+                <div class="chat-heading-actions">
+                    <MudButton OnClick="Reconnect" Disabled="@(!Funcs.LoginOk)" StartIcon="@Icons.Material.Filled.Refresh"
+                               title="@ResourceStrings.Reconnect" aria-label="@ResourceStrings.Reconnect">@ResourceStrings.Reconnect</MudButton>
+                    <MudButton OnClick="() => _showSettings = !_showSettings" data-testid="chat-settings-toggle" Disabled="@_restoreChannel" StartIcon="@Icons.Material.Filled.TextFields"
+                               title="@Tr("[ChatSettingDialogTitle]")" aria-label="@Tr("[ChatSettingDialogTitle]")" aria-expanded="@_showSettings.ToString().ToLowerInvariant()">@Tr("[ChatSettingDialogTitle]")</MudButton>
+                </div>
+            </div>
+            @if (_showSettings)
+            {
+                <div class="chat-settings" @onkeydown='args => { if (args.Key == "Escape") _showSettings = false; }'>
+                    <div class="chat-size-control">
+                        <label for="chat-text-size">@Tr("[ChatSettingTypeFontSize]")</label>
+                        <input id="chat-text-size" type="range" min="12" max="24" step="1" @bind="_textSize" @bind:event="oninput" @bind:after="SaveAppearance" />
+                        <output for="chat-text-size">@_textSize px</output>
+                    </div>
+                    <div class="chat-size-control">
+                        <label for="chat-sticker-size">@ResourceStrings.ChatStickerSize</label>
+                        <input id="chat-sticker-size" type="range" min="24" max="96" step="1" @bind="_stickerSize" @bind:event="oninput" @bind:after="SaveAppearance" />
+                        <output for="chat-sticker-size">@_stickerSize px</output>
+                    </div>
+                    <div class="chat-compose-actions">
+                        <span class="chat-muted">@ResourceStrings.ChatAppearanceHint</span>
+                        <MudSpacer />
+                        <MudButton Size="Size.Small" OnClick="ResetAppearance">@Tr("[ChatSettingResetFontSizeButtonLabel]")</MudButton>
+                    </div>
+                    <details class="chat-game-settings">
+                        <summary>@ResourceStrings.ChatGameFontSize</summary>
+                        <div class="chat-game-settings-row">
+                            <select id="chat-game-font-size" aria-label="@ResourceStrings.ChatGameFontSize" @bind="_fontSize">
+                                @foreach (var size in new[] { 15, 20, 25, 30 }) { <option value="@size">@size</option> }
+                            </select>
+                            <MudButton OnClick="SaveSettings" Disabled="@(_busy || !_snapshot.Connected)" Variant="Variant.Outlined" Size="Size.Small">@ResourceStrings.SyncToGame</MudButton>
+                        </div>
+                    </details>
+                </div>
+            }
+        </div>
+        @if (!_restoreChannel)
+        {
+            <nav class="chat-channels" aria-label="@ResourceStrings.ChatChannels">
+                @foreach (var channel in Channels)
+                {
+                    <MudButton Class="chat-channel-btn" Variant="@(channel == _channel ? Variant.Filled : Variant.Outlined)" Color="Color.Primary"
+                               OnClick="() => ChangeChannel(channel)" Disabled="_busy" data-channel="@channel" aria-pressed="@((channel == _channel).ToString().ToLowerInvariant())">@ChannelName(channel)
+                        @if (channel == ChatType.Private && _snapshot.Contacts.Any(c => c.ExistUnread)) { <span class="chat-unread" aria-label="@ResourceStrings.UnreadPrivateMessages">●</span> }
+                    </MudButton>
+                }
+            </nav>
+        }
     </div>
 
     @if (!Funcs.LoginOk)
@@ -32,32 +83,6 @@
     {
         <MudAlert Severity="Severity.Info" ShowCloseIcon="true" CloseIconClicked="() => _details = null"><span style="white-space: pre-wrap">@_details</span></MudAlert>
     }
-    @if (_showSettings)
-    {
-        <div class="chat-settings">
-            <div class="chat-size-control">
-                <label for="chat-text-size">@Tr("[ChatSettingTypeFontSize]")</label>
-                <input id="chat-text-size" type="range" min="12" max="24" step="1" @bind="_textSize" @bind:event="oninput" @bind:after="SaveAppearance" />
-                <output for="chat-text-size">@_textSize px</output>
-            </div>
-            <div class="chat-size-control">
-                <label for="chat-sticker-size">@ResourceStrings.ChatStickerSize</label>
-                <input id="chat-sticker-size" type="range" min="24" max="96" step="1" @bind="_stickerSize" @bind:event="oninput" @bind:after="SaveAppearance" />
-                <output for="chat-sticker-size">@_stickerSize px</output>
-            </div>
-            <div class="chat-compose-actions">
-                <span class="chat-muted">@ResourceStrings.ChatAppearanceHint</span>
-                <MudButton Size="Size.Small" OnClick="ResetAppearance">@Tr("[ChatSettingResetFontSizeButtonLabel]")</MudButton>
-            </div>
-            <details class="chat-game-settings">
-                <summary>@ResourceStrings.ChatGameFontSize</summary>
-                <select id="chat-game-font-size" aria-label="@ResourceStrings.ChatGameFontSize" @bind="_fontSize">
-                    @foreach (var size in new[] { 15, 20, 25, 30 }) { <option value="@size">@size</option> }
-                </select>
-                <MudButton OnClick="SaveSettings" Disabled="@(_busy || !_snapshot.Connected)" Variant="Variant.Outlined">@ResourceStrings.SyncToGame</MudButton>
-            </details>
-        </div>
-    }
 
     @if (_restoreChannel)
     {
@@ -65,16 +90,6 @@
     }
     else
     {
-    <nav class="chat-channels" aria-label="@ResourceStrings.ChatChannels">
-        @foreach (var channel in Channels)
-        {
-            <MudButton Variant="@(channel == _channel ? Variant.Filled : Variant.Outlined)" Color="Color.Primary"
-                       OnClick="() => ChangeChannel(channel)" Disabled="_busy" data-channel="@channel" aria-pressed="@((channel == _channel).ToString().ToLowerInvariant())">@ChannelName(channel)
-                @if (channel == ChatType.Private && _snapshot.Contacts.Any(c => c.ExistUnread)) { <span class="chat-unread" aria-label="@ResourceStrings.UnreadPrivateMessages">●</span> }
-            </MudButton>
-        }
-    </nav>
-
     <div class="chat-workspace @(_channel == ChatType.Private ? "with-contacts" : "") @(_channel == ChatType.Private && _target > 0 && !_showPlayers ? "has-target" : "")">
         @if (_channel == ChatType.Private)
         {
@@ -258,9 +273,10 @@
                     <span class="chat-result" role="status">@_result</span>
                     <MudSpacer />
                     <div class="chat-send-actions" @onkeydown="EmoticonKeyDown">
-                        <MudButton @ref="_emoticonButton" Class="chat-emoticon-toggle" StartIcon="@Icons.Material.Filled.SentimentSatisfiedAlt" OnClick="ToggleEmoticons" Disabled="@(_busy || !_snapshot.Connected || (_channel == ChatType.Private && _target == 0))" aria-label="@Tr("[HelpHeadLine5302]")"
+                        <MudButton @ref="_emoticonButton" Class="chat-emoticon-toggle" StartIcon="@Icons.Material.Filled.SentimentSatisfiedAlt" OnClick="ToggleEmoticons" Disabled="@(_busy || !_snapshot.Connected || (_channel == ChatType.Private && _target == 0))" title="@Tr("[HelpHeadLine5302]")" aria-label="@Tr("[HelpHeadLine5302]")"
                                    aria-expanded="@_showEmoticons.ToString().ToLowerInvariant()" aria-controls="chat-emoticon-picker" data-testid="chat-emoticons-toggle">@Tr("[HelpHeadLine5302]")</MudButton>
-                        <MudButton OnClick="Send" Color="Color.Primary" Variant="Variant.Filled" Disabled="@(!CanSend)" StartIcon="@Icons.Material.Filled.Send" data-testid="chat-send">@(_busy ? ResourceStrings.Processing : Tr("[ChatSendButton]"))</MudButton>
+                        <MudButton OnClick="Send" Color="Color.Primary" Variant="Variant.Filled" Disabled="@(!CanSend)" StartIcon="@Icons.Material.Filled.Send"
+                                   title="@(_busy ? ResourceStrings.Processing : Tr("[ChatSendButton]"))" aria-label="@(_busy ? ResourceStrings.Processing : Tr("[ChatSendButton]"))" data-testid="chat-send">@(_busy ? ResourceStrings.Processing : Tr("[ChatSendButton]"))</MudButton>
                     </div>
                 </div>
             </div>
@@ -274,7 +290,7 @@
                                 <button type="button" class="@(_emoticonTab == 2 ? "selected" : "")" aria-pressed="@((_emoticonTab == 2).ToString().ToLowerInvariant())" @onclick="() => _emoticonTab = 2">@Tr("[CommonHeaderCharacterListLabel]")</button>
                             </div>
                             <MudSpacer />
-                            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="CloseEmoticons" aria-label="@Tr("[CommonCloseLabel]")" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="CloseEmoticons" title="@Tr("[CommonCloseLabel]")" aria-label="@Tr("[CommonCloseLabel]")" />
                         </div>
                         <p class="chat-muted">@ResourceStrings.StickerPickerHint</p>
                         <div class="chat-emoticon-grid">
@@ -304,7 +320,7 @@
                 <h2 id="chat-guild-dialog-title">@ResourceStrings.GuildActivity</h2>
                 <p>@GuildInfoTabs</p>
             </div>
-            <MudIconButton Icon="@Icons.Material.Filled.Close" OnClick="() => _showGuildInfo = false" aria-label="@Tr("[CommonCloseLabel]")" />
+            <MudIconButton Icon="@Icons.Material.Filled.Close" OnClick="() => _showGuildInfo = false" title="@Tr("[CommonCloseLabel]")" aria-label="@Tr("[CommonCloseLabel]")" />
         </div>
     </TitleContent>
     <DialogContent>
@@ -344,7 +360,11 @@
                                             disabled="@(!Funcs.LoginOk || message.PlayerId <= 0)">
                                         <PlayerAvatar IconId="message.CharacterId" Name="@message.PlayerName" Size="28" />
                                     </button>
-                                    <strong>@PlayerName(message.PlayerName, message.PlayerId)</strong>
+                                    <button type="button" class="chat-sender chat-announcement-sender"
+                                            @onclick="() => OpenPlayerInfo(message.PlayerId, message.PlayerName, message.CharacterId)"
+                                            disabled="@(!Funcs.LoginOk || message.PlayerId <= 0)">
+                                        <strong>@PlayerName(message.PlayerName, message.PlayerId)</strong>
+                                    </button>
                                     <MudSpacer />
                                     @if (CanDeleteAnnouncement(message))
                                     {
@@ -498,8 +518,8 @@
                                     }
                                     @if (CanSortGuildNotes)
                                     {
-                                        <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" aria-label="@ResourceStrings.MoveNoteUp" OnClick="() => MoveGuildNote(note, -1)" Disabled="@(_busy || !_snapshot.Connected || index == 0)" />
-                                        <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" aria-label="@ResourceStrings.MoveNoteDown" OnClick="() => MoveGuildNote(note, 1)" Disabled="@(_busy || !_snapshot.Connected || index == _guildNotes.Count - 1)" />
+                                        <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" title="@ResourceStrings.MoveNoteUp" aria-label="@ResourceStrings.MoveNoteUp" OnClick="() => MoveGuildNote(note, -1)" Disabled="@(_busy || !_snapshot.Connected || index == 0)" />
+                                        <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" title="@ResourceStrings.MoveNoteDown" aria-label="@ResourceStrings.MoveNoteDown" OnClick="() => MoveGuildNote(note, 1)" Disabled="@(_busy || !_snapshot.Connected || index == _guildNotes.Count - 1)" />
                                     }
                                 </div>
                             </article>

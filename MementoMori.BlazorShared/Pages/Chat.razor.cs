@@ -297,8 +297,13 @@ public partial class Chat
         }
         if (_module != null)
         {
-            try { await _module.DisposeAsync(); }
+            try
+            {
+                await _module.InvokeVoidAsync("unfollowMessages");
+                await _module.DisposeAsync();
+            }
             catch (JSDisconnectedException) { }
+            catch (JSException) { }
         }
     }
 

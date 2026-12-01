@@ -50,7 +50,7 @@
         var maxMembers = levelMb?.NumberOfPossibleJoinPeople ?? 0;
 
         <div class="guild-header">
-            <div class="guild-header-main">
+            <div class="guild-header-top">
                 <div class="guild-title-row">
                     <MudText Typo="Typo.h5">@(overview?.GuildName ?? Tr("[CommonGuildLabel]"))</MudText>
                     <span class="guild-level-pill">Lv.@info.GuildLevel</span>
@@ -59,42 +59,42 @@
                         <span class="guild-id-pill">ID @info.GuildId</span>
                     }
                 </div>
-                @if (!string.IsNullOrWhiteSpace(overview?.GuildDescription))
-                {
-                    <p class="guild-desc">@overview.GuildDescription</p>
-                }
-                @if (overview != null && (overview.CommunicationPolicyType != GuildCommunicationPolicyType.None
-                     || overview.EventPolicyType != GuildEventPolicyType.None
-                     || overview.GuildBattlePolicyType != GuildBattlePolicyType.None
-                     || overview.RequireBattlePower > 0))
-                {
-                    <div class="guild-policy-row">
-                        @if (overview.CommunicationPolicyType != GuildCommunicationPolicyType.None)
-                        {
-                            <span class="guild-policy-chip">@Tr("[GuildCommunicationPolicyLabel]"): @Tr($"[GuildCommunicationPolicyType{overview.CommunicationPolicyType}]")</span>
-                        }
-                        @if (overview.EventPolicyType != GuildEventPolicyType.None)
-                        {
-                            <span class="guild-policy-chip">@Tr("[GuildEventPolicyLabel]"): @Tr($"[GuildEventPolicyType{overview.EventPolicyType}]")</span>
-                        }
-                        @if (overview.GuildBattlePolicyType != GuildBattlePolicyType.None)
-                        {
-                            <span class="guild-policy-chip">@Tr("[GuildBattlePolicyLabel]"): @Tr($"[GuildBattlePolicyType{overview.GuildBattlePolicyType}]")</span>
-                        }
-                        @if (overview.RequireBattlePower > 0)
-                        {
-                            <span class="guild-policy-chip">@Tr("[CommonBattlePowerMoreThanFormat]", FormatCompact(overview.RequireBattlePower))</span>
-                        }
-                    </div>
-                }
+                <div class="guild-header-actions">
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Chat" OnClick="OpenGuildChat">
+                        @Tr("[CommonHeaderChatLabel]")
+                    </MudButton>
+                    <MudIconButton Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" OnClick="ReloadAsync" Disabled="_loading"
+                                   title="@ResourceStrings.GuildReload" aria-label="@ResourceStrings.GuildReload" />
+                </div>
             </div>
-            <div class="guild-header-actions">
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Chat" OnClick="OpenGuildChat">
-                    @Tr("[CommonHeaderChatLabel]")
-                </MudButton>
-                <MudIconButton Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" OnClick="ReloadAsync" Disabled="_loading"
-                               title="@ResourceStrings.GuildReload" aria-label="@ResourceStrings.GuildReload" />
-            </div>
+            @if (!string.IsNullOrWhiteSpace(overview?.GuildDescription))
+            {
+                <p class="guild-desc">@overview.GuildDescription</p>
+            }
+            @if (overview != null && (overview.CommunicationPolicyType != GuildCommunicationPolicyType.None
+                 || overview.EventPolicyType != GuildEventPolicyType.None
+                 || overview.GuildBattlePolicyType != GuildBattlePolicyType.None
+                 || overview.RequireBattlePower > 0))
+            {
+                <div class="guild-policy-row">
+                    @if (overview.CommunicationPolicyType != GuildCommunicationPolicyType.None)
+                    {
+                        <span class="guild-policy-chip">@Tr("[GuildCommunicationPolicyLabel]"): @Tr($"[GuildCommunicationPolicyType{overview.CommunicationPolicyType}]")</span>
+                    }
+                    @if (overview.EventPolicyType != GuildEventPolicyType.None)
+                    {
+                        <span class="guild-policy-chip">@Tr("[GuildEventPolicyLabel]"): @Tr($"[GuildEventPolicyType{overview.EventPolicyType}]")</span>
+                    }
+                    @if (overview.GuildBattlePolicyType != GuildBattlePolicyType.None)
+                    {
+                        <span class="guild-policy-chip">@Tr("[GuildBattlePolicyLabel]"): @Tr($"[GuildBattlePolicyType{overview.GuildBattlePolicyType}]")</span>
+                    }
+                    @if (overview.RequireBattlePower > 0)
+                    {
+                        <span class="guild-policy-chip">@Tr("[CommonBattlePowerMoreThanFormat]", FormatCompact(overview.RequireBattlePower))</span>
+                    }
+                </div>
+            }
         </div>
 
         @if (!string.IsNullOrEmpty(_error))
@@ -129,26 +129,35 @@
             </div>
         </div>
 
-        <MudCard Class="guild-checkin-card">
-            <MudCardContent>
-                <div class="guild-checkin-bar">
-                    <div class="guild-exp-meta">
-                        <span class="guild-exp-label">@ResourceStrings.GuildExp</span>
-                        <strong>@info.GuildExp.ToString("N0")</strong>
-                        @if (nextLevelMb != null)
-                        {
-                            <span class="guild-exp-sub">/ @nextLevelMb.RequiredTotalExp.ToString("N0")</span>
-                        }
-                        else if (levelMb != null)
-                        {
-                            <span class="guild-exp-max">MAX</span>
-                        }
-                    </div>
+        var expPct = nextLevelMb != null && nextLevelMb.RequiredTotalExp > 0
+            ? (levelMb != null && info.GuildExp >= levelMb.RequiredTotalExp && nextLevelMb.RequiredTotalExp > levelMb.RequiredTotalExp
+                ? Math.Clamp((double)(info.GuildExp - levelMb.RequiredTotalExp) / (nextLevelMb.RequiredTotalExp - levelMb.RequiredTotalExp) * 100d, 0d, 100d)
+                : Math.Clamp((double)info.GuildExp / nextLevelMb.RequiredTotalExp * 100d, 0d, 100d))
+            : 100d;
+        <div class="guild-checkin-card">
+            <div class="guild-checkin-bar">
+                <div class="guild-exp-meta">
+                    <span class="guild-exp-label">@ResourceStrings.GuildExp</span>
+                    <strong>@info.GuildExp.ToString("N0")</strong>
+                    @if (nextLevelMb != null)
+                    {
+                        <span class="guild-exp-sub">/ @nextLevelMb.RequiredTotalExp.ToString("N0")</span>
+                    }
+                    else if (levelMb != null)
+                    {
+                        <span class="guild-exp-max">MAX</span>
+                    }
                 </div>
-            </MudCardContent>
-        </MudCard>
+                @if (nextLevelMb != null)
+                {
+                    <div class="guild-exp-progress">
+                        <MudProgressLinear Color="Color.Primary" Value="@expPct" Rounded="true" Size="Size.Small" />
+                    </div>
+                }
+            </div>
+        </div>
 
-        <MudTabs Class="guild-tabs" Elevation="0" Rounded="true" ApplyEffectsToContainer="false" TabPanelsClass="guild-tab-panel">
+        <MudTabs Class="guild-tabs" Elevation="0" Rounded="true" MinimumTabWidth="0" ApplyEffectsToContainer="false" TabPanelsClass="guild-tab-panel">
             <MudTabPanel Text="@($"{ResourceStrings.GuildTabMembers} ({members.Count})")" Icon="@Icons.Material.Outlined.Group">
                 <div class="guild-member-toolbar">
                     <div class="guild-sort-group" role="group" aria-label="@ResourceStrings.GuildSortLabel">
@@ -162,7 +171,7 @@
                     <div class="guild-member-search">
                         <MudTextField T="string" @bind-Value="_memberSearch" Placeholder="@ResourceStrings.GuildSearchMember"
                                       Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
-                                      AdornmentIcon="@Icons.Material.Outlined.Search" Immediate="true" />
+                                      AdornmentIcon="@Icons.Material.Outlined.Search" Immediate="true" Clearable="true" />
                     </div>
                 </div>
                 <div class="guild-member-grid">
@@ -445,6 +454,7 @@
 @code {
     private RenderFragment RenderGvgCard(string title, GuildGvgInfo? gvg, GvgDisplayStatus status) => __builder =>
     {
+        var (castleL, castleM, castleS) = CastleSizeLabels();
         <MudCard Class="guild-section-card">
             <MudCardHeader>
                 <CardHeaderContent>
@@ -471,9 +481,9 @@
                         <div class="guild-sub-stat">
                             <span class="guild-sub-stat-label">@ResourceStrings.GuildGvgCastles</span>
                             <div class="guild-castle-pills">
-                                <span class="guild-castle-pill is-l">@gvg.CastleCountLarge</span>
-                                <span class="guild-castle-pill is-m">@gvg.CastleCountMedium</span>
-                                <span class="guild-castle-pill is-s">@gvg.CastleCountSmall</span>
+                                <span class="guild-castle-pill is-l" title="@($"{castleL}: {gvg.CastleCountLarge}")" aria-label="@($"{castleL}: {gvg.CastleCountLarge}")">@gvg.CastleCountLarge</span>
+                                <span class="guild-castle-pill is-m" title="@($"{castleM}: {gvg.CastleCountMedium}")" aria-label="@($"{castleM}: {gvg.CastleCountMedium}")">@gvg.CastleCountMedium</span>
+                                <span class="guild-castle-pill is-s" title="@($"{castleS}: {gvg.CastleCountSmall}")" aria-label="@($"{castleS}: {gvg.CastleCountSmall}")">@gvg.CastleCountSmall</span>
                             </div>
                         </div>
                         <div class="guild-sub-stat">

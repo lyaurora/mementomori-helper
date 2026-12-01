@@ -50,7 +50,7 @@ public partial class Guild
     private bool _noGuild;
     private int _revision;
     private string? _error;
-    private string _memberSearch = "";
+    private string? _memberSearch = "";
 
     private List<PlayerInfo> SortedMembers => _sortedMembers;
 
@@ -408,6 +408,20 @@ public partial class Guild
         >= 10_000 => $"{value / 1_000d:0.#}K",
         _ => value.ToString("N0")
     };
+
+    private static (string Large, string Medium, string Small) CastleSizeLabels()
+    {
+        var label = ResourceStrings.GuildGvgCastles;
+        var open = label.IndexOfAny(['(', '（']);
+        var close = label.LastIndexOfAny([')', '）']);
+        if (open >= 0 && close > open)
+        {
+            var parts = label[(open + 1)..close].Split('/');
+            if (parts.Length == 3)
+                return (parts[0].Trim(), parts[1].Trim(), parts[2].Trim());
+        }
+        return ("L", "M", "S");
+    }
 
     internal static string FormatSinceLogin(TimeSpan elapsed)
     {

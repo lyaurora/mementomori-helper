@@ -30,15 +30,16 @@
 
 .guild-header {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: .35rem;
 }
 
-.guild-header-main {
-    min-width: 0;
-    flex: 1;
+.guild-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    flex-wrap: wrap;
 }
 
 .guild-title-row {
@@ -46,6 +47,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: .5rem;
+    min-width: 0;
 }
 
 .guild-level-pill,
@@ -71,7 +73,7 @@
 }
 
 .guild-desc {
-    margin: .3rem 0 0;
+    margin: 0;
     font-size: .85rem;
     color: var(--mud-palette-text-secondary);
     white-space: pre-wrap;
@@ -82,7 +84,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: .35rem;
-    margin-top: .45rem;
+    margin-top: .1rem;
 }
 
 .guild-policy-chip {
@@ -98,6 +100,8 @@
     display: flex;
     align-items: center;
     gap: .35rem;
+    flex-shrink: 0;
+    margin-left: auto;
 }
 
 .guild-announcement {
@@ -146,11 +150,18 @@
     font-variant-numeric: tabular-nums;
 }
 
+.guild-checkin-card {
+    padding: .65rem 1rem;
+    border-radius: 12px;
+    background: var(--mud-palette-surface);
+    border: 1px solid var(--mud-palette-lines-default);
+}
+
 .guild-checkin-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    gap: .65rem 1rem;
     flex-wrap: wrap;
 }
 
@@ -159,6 +170,11 @@
     align-items: baseline;
     gap: .45rem;
     font-variant-numeric: tabular-nums;
+}
+
+.guild-exp-progress {
+    flex: 1 1 180px;
+    min-width: 120px;
 }
 
 .guild-exp-label,
@@ -361,8 +377,13 @@
 }
 
 .guild-role-badge.is-subleader {
-    background: color-mix(in srgb, #8e44ad 16%, transparent);
-    color: #9b59b6;
+    background: color-mix(in srgb, #7B359A 14%, transparent);
+    color: #7B359A;
+}
+
+html[data-theme="dark"] .guild-role-badge.is-subleader {
+    background: color-mix(in srgb, #CFA2E8 16%, transparent);
+    color: #CFA2E8;
 }
 
 .guild-role-badge.is-commander {
@@ -468,6 +489,20 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
     gap: .85rem;
     align-items: start;
+}
+
+.guild-gvg-grid {
+    align-items: stretch;
+}
+
+.guild-gvg-grid ::deep .guild-section-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.guild-gvg-grid ::deep .mud-card-content {
+    flex: 1;
 }
 
 .guild-raid-head {
@@ -602,6 +637,26 @@
         padding: .65rem .8rem;
     }
 
+    .guild-page ::deep .guild-tabs .mud-tabs-tabbar-wrapper {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .guild-page ::deep .guild-tabs .mud-tabs-tabbar-wrapper::-webkit-scrollbar {
+        display: none;
+    }
+
+    .guild-page ::deep .guild-tabs .mud-tab {
+        flex-shrink: 0;
+        padding: .3rem .6rem;
+        font-size: .8125rem;
+    }
+
+    .guild-page ::deep .guild-tabs .mud-tab .mud-icon-root {
+        display: none;
+    }
+
     .guild-member-search {
         max-width: none;
     }
@@ -609,5 +664,17 @@
     .guild-member-card {
         padding: .65rem .75rem;
         gap: .65rem;
+    }
+}
+
+@media (pointer: coarse) {
+    .guild-sort-pill {
+        min-height: 40px;
+        padding: .35rem .85rem;
+    }
+
+    .guild-header-actions ::deep .mud-icon-button {
+        min-width: 40px;
+        min-height: 40px;
     }
 }

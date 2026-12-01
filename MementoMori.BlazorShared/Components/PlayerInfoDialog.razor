@@ -228,10 +228,12 @@
                     @if (!IsSelf && Funcs is { LoginOk: true } && PlayerId > 0)
                     {
                         <div class="profile-actions">
-                            <button type="button" class="profile-action-primary" disabled="@(_busy || _isBlocked)" @onclick="StartPrivateChat">
-                                <MudIcon Icon="@Icons.Material.Outlined.ChatBubbleOutline" Style="font-size: 16px;" />
-                                <span>@Tr("[PlayerInformationPrivateChatLabel]")</span>
-                            </button>
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                       Class="profile-action-primary"
+                                       StartIcon="@Icons.Material.Outlined.ChatBubbleOutline"
+                                       Disabled="@(_busy || _isBlocked)" OnClick="StartPrivateChat">
+                                @Tr("[PlayerInformationPrivateChatLabel]")
+                            </MudButton>
 
                             @if (!IsGlobal)
                             {
