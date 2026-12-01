@@ -884,4 +884,52 @@
   <data name="AddAccount" xml:space="preserve"><value>Add Account</value></data>
   <data name="Clear" xml:space="preserve"><value>Clear</value></data>
   <data name="NoAccountHint" xml:space="preserve"><value>No account configured yet. Go to Settings to add one.</value></data>
+  <data name="BountyRefresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="ForceDispatchHint" xml:space="preserve"><value>Ignore target-item filters and dispatch all quests</value></data>
+  <data name="NoExecutionLogs" xml:space="preserve"><value>No execution output yet.</value></data>
+  <data name="QuickGroupDaily" xml:space="preserve"><value>Daily Claims</value></data>
+  <data name="QuickGroupBattle" xml:space="preserve"><value>Battles &amp; Sweeps</value></data>
+  <data name="QuickGroupGuild" xml:space="preserve"><value>Guild</value></data>
+  <data name="QuickGroupGrowthShop" xml:space="preserve"><value>Growth &amp; Shop</value></data>
+  <data name="StatusOverview" xml:space="preserve"><value>Status Overview</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>Search...</value></data>
+  <data name="SortByRarity" xml:space="preserve"><value>Rarity</value></data>
+  <data name="SortByLevel" xml:space="preserve"><value>Level</value></data>
+  <data name="SortByBattlePower" xml:space="preserve"><value>Battle Power</value></data>
+  <data name="UsableOnly" xml:space="preserve"><value>Usable only</value></data>
+  <data name="SphereEffect" xml:space="preserve"><value>Effect</value></data>
+  <data name="NotEquipped" xml:space="preserve"><value>Not equipped</value></data>
+  <data name="Inactive" xml:space="preserve"><value>Inactive</value></data>
+  <data name="Quantity" xml:space="preserve"><value>Quantity</value></data>
+  <data name="Max" xml:space="preserve"><value>Max</value></data>
+  <data name="CurrentValueFormat" xml:space="preserve"><value>Current {0} → Target {1} ({2}%)</value></data>
+  <data name="BackToRoster" xml:space="preserve"><value>Back to list</value></data>
+  <data name="SoldOut" xml:space="preserve"><value>Sold Out</value></data>
+  <data name="InsufficientBalance" xml:space="preserve"><value>Insufficient balance</value></data>
+  <data name="GachaSpecialRate" xml:space="preserve"><value>Guaranteed / Special Rate</value></data>
+  <data name="GachaCurrentSelectionOutsidePool" xml:space="preserve"><value>Current selection is outside this banner's candidate list</value></data>
+  <data name="BattleLogTruncatedHint" xml:space="preserve"><value>Showing latest {0} of {1} records</value></data>
+  <data name="CleanBattleLogs" xml:space="preserve"><value>Clean battle logs</value></data>
+  <data name="GroupDailyAndFreebies" xml:space="preserve"><value>Daily &amp; Freebies</value></data>
+  <data name="GroupBattlesAndGuild" xml:space="preserve"><value>Battles &amp; Guild</value></data>
+  <data name="GroupGrowthAndItems" xml:space="preserve"><value>Growth &amp; Items</value></data>
+  <data name="GroupGachaAndRelic" xml:space="preserve"><value>Gacha &amp; Relics</value></data>
+  <data name="AllJobsDisabledHint" xml:space="preserve"><value>All scheduled jobs are disabled; toggles below are paused.</value></data>
+  <data name="ShopSettingsAddHint" xml:space="preserve"><value>Add auto-buy rules directly on the Shop page.</value></data>
+  <data name="ShopSettingsEmpty" xml:space="preserve"><value>No auto-buy rules configured yet.</value></data>
+  <data name="GoToShop" xml:space="preserve"><value>Open Shop</value></data>
+  <data name="RelicAutoDrawLabel" xml:space="preserve"><value>Relic: Auto draw 10× (up to 3 draws)</value></data>
+  <data name="AccountRequiredFieldsError" xml:space="preserve"><value>Please enter Name, Account ID, and Client Key.</value></data>
+  <data name="AutoRequestDelayUnit" xml:space="preserve"><value>ms</value></data>
+  <data name="Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="SelectCharacterFirst" xml:space="preserve"><value>Please select a character first.</value></data>
+  <data name="Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Close" xml:space="preserve"><value>Close</value></data>
+  <data name="ClearSearch" xml:space="preserve"><value>Clear search</value></data>
+  <data name="AllElements" xml:space="preserve"><value>All</value></data>
+  <data name="SortDirectionToggle" xml:space="preserve"><value>Toggle sort order</value></data>
+  <data name="MaxPerElementHint" xml:space="preserve"><value>Max {0} per element</value></data>
 </root>

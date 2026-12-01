@@ -69,6 +69,10 @@
             anchorElement.remove();
             URL.revokeObjectURL(url);
         }
+        window.mementoScrollIntoView = (selector) => {
+            const el = document.querySelector(selector);
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
         window.showBattleLog = (log_content) => {
             const iframe = document.querySelector('#log_viewer');
             if (!iframe) return;

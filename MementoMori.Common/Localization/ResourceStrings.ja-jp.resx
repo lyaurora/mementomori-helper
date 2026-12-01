@@ -778,4 +778,52 @@
   <data name="AddAccount" xml:space="preserve"><value>アカウントを追加</value></data>
   <data name="Clear" xml:space="preserve"><value>クリア</value></data>
   <data name="NoAccountHint" xml:space="preserve"><value>アカウントがまだ登録されていません。設定から追加してください。</value></data>
+  <data name="BountyRefresh" xml:space="preserve"><value>更新</value></data>
+  <data name="ForceDispatchHint" xml:space="preserve"><value>対象アイテムの条件を無視してすべて派遣します</value></data>
+  <data name="NoExecutionLogs" xml:space="preserve"><value>実行ログはまだありません。</value></data>
+  <data name="QuickGroupDaily" xml:space="preserve"><value>デイリー受取</value></data>
+  <data name="QuickGroupBattle" xml:space="preserve"><value>バトル・掃討</value></data>
+  <data name="QuickGroupGuild" xml:space="preserve"><value>ギルド</value></data>
+  <data name="QuickGroupGrowthShop" xml:space="preserve"><value>育成・ショップ</value></data>
+  <data name="StatusOverview" xml:space="preserve"><value>状態一覧</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>検索…</value></data>
+  <data name="SortByRarity" xml:space="preserve"><value>レアリティ</value></data>
+  <data name="SortByLevel" xml:space="preserve"><value>レベル</value></data>
+  <data name="SortByBattlePower" xml:space="preserve"><value>戦闘力</value></data>
+  <data name="UsableOnly" xml:space="preserve"><value>使用可能のみ</value></data>
+  <data name="SphereEffect" xml:space="preserve"><value>効果</value></data>
+  <data name="NotEquipped" xml:space="preserve"><value>未装着</value></data>
+  <data name="Inactive" xml:space="preserve"><value>未発動</value></data>
+  <data name="Quantity" xml:space="preserve"><value>数量</value></data>
+  <data name="Max" xml:space="preserve"><value>最大</value></data>
+  <data name="CurrentValueFormat" xml:space="preserve"><value>現在 {0} → 目標 {1} ({2}%)</value></data>
+  <data name="BackToRoster" xml:space="preserve"><value>一覧に戻る</value></data>
+  <data name="SoldOut" xml:space="preserve"><value>売り切れ</value></data>
+  <data name="InsufficientBalance" xml:space="preserve"><value>残高不足</value></data>
+  <data name="GachaSpecialRate" xml:space="preserve"><value>確定・特別提供割合</value></data>
+  <data name="GachaCurrentSelectionOutsidePool" xml:space="preserve"><value>現在選択中のキャラは候補一覧外です</value></data>
+  <data name="BattleLogTruncatedHint" xml:space="preserve"><value>最新 {0} 件を表示中（全 {1} 件）</value></data>
+  <data name="CleanBattleLogs" xml:space="preserve"><value>バトルログを削除</value></data>
+  <data name="GroupDailyAndFreebies" xml:space="preserve"><value>デイリー・受取</value></data>
+  <data name="GroupBattlesAndGuild" xml:space="preserve"><value>バトル・ギルド</value></data>
+  <data name="GroupGrowthAndItems" xml:space="preserve"><value>育成・アイテム</value></data>
+  <data name="GroupGachaAndRelic" xml:space="preserve"><value>ガチャ・聖遺物</value></data>
+  <data name="AllJobsDisabledHint" xml:space="preserve"><value>すべての定期タスクが無効です。下の設定は停止中です。</value></data>
+  <data name="ShopSettingsAddHint" xml:space="preserve"><value>ショップ画面から自動購入ルールを追加できます。</value></data>
+  <data name="ShopSettingsEmpty" xml:space="preserve"><value>自動購入ルールはまだありません。</value></data>
+  <data name="GoToShop" xml:space="preserve"><value>ショップを開く</value></data>
+  <data name="RelicAutoDrawLabel" xml:space="preserve"><value>聖遺物：10連自動ガチャ（最大3回）</value></data>
+  <data name="AccountRequiredFieldsError" xml:space="preserve"><value>名前・アカウントID・Client Keyをすべて入力してください。</value></data>
+  <data name="AutoRequestDelayUnit" xml:space="preserve"><value>ms</value></data>
+  <data name="Edit" xml:space="preserve"><value>編集</value></data>
+  <data name="Delete" xml:space="preserve"><value>削除</value></data>
+  <data name="Refresh" xml:space="preserve"><value>更新</value></data>
+  <data name="SelectCharacterFirst" xml:space="preserve"><value>先にキャラクターを選択してください。</value></data>
+  <data name="Previous" xml:space="preserve"><value>前へ</value></data>
+  <data name="Next" xml:space="preserve"><value>次へ</value></data>
+  <data name="Close" xml:space="preserve"><value>閉じる</value></data>
+  <data name="ClearSearch" xml:space="preserve"><value>検索をクリア</value></data>
+  <data name="AllElements" xml:space="preserve"><value>すべて</value></data>
+  <data name="SortDirectionToggle" xml:space="preserve"><value>昇順・降順を切替</value></data>
+  <data name="MaxPerElementHint" xml:space="preserve"><value>各属性最大 {0} 体</value></data>
 </root>

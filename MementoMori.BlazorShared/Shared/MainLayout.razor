@@ -36,40 +36,57 @@
             aria-label="@Tr("[MenuTitle]")"
             @onclick="e => DrawerToggle()">
         </MudIconButton>
-        <MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Class="app-account-menu" PopoverClass="app-account-popover">
-            <ActivatorContent>
-                @{ AccountManager.TryGet(AccountSelection.CurrentUserId, out var current); var status = current?.Funcs?.UserSyncData?.UserStatusDtoInfo; var accountName = current?.AccountInfo?.Name ?? AuthOption.Value.Accounts.FirstOrDefault(a => a.UserId == AccountSelection.CurrentUserId)?.Name; var name = status?.Name ?? accountName; }
-                <button type="button" class="app-account-pill" aria-haspopup="menu" @onclick="context.OpenAsync" @onkeydown="@(e => e.Key == "Escape" ? context.CloseAsync() : Task.CompletedTask)" aria-label="@string.Format(ResourceStrings.AppearanceTitleFormat, ResourceStrings.SwitchAccount, name)">
-                    <PlayerAvatar IconId="@(status?.MainCharacterIconId ?? 0)" Name="@name" Size="34" />
-                    <span class="app-account-who">
-                        <b>@name</b>
-                        @if (status != null)
-                        {
-                            <small>@accountName · @Tr("[CommonLevelFormat]", status.Rank)</small>
-                        }
+        @if (AuthOption.Value.Accounts is not { Count: > 0 })
+        {
+            <div class="app-account-menu">
+                <a href="Settings" class="app-account-pill" style="text-decoration: none;" aria-label="@ResourceStrings.AddAccount">
+                    <span class="player-avatar" style="width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--app-selected-background); color: var(--mud-palette-primary);" aria-hidden="true">
+                        <MudIcon Icon="@Icons.Material.Rounded.PersonAdd" Size="Size.Small" />
                     </span>
-                    <MudIcon Icon="@Icons.Material.Filled.ExpandMore" Size="Size.Small" />
-                </button>
-            </ActivatorContent>
-            <ChildContent>
-                @foreach (var account in AuthOption.Value.Accounts)
-                {
-                    <MudMenuItem Class="@(account.UserId == AccountSelection.CurrentUserId ? "mud-selected-item" : null)" aria-current="@(account.UserId == AccountSelection.CurrentUserId ? "true" : null)" OnClick="() => AccountSelection.CurrentUserId = account.UserId">
-                        @{ AccountManager.TryGet(account.UserId, out var acc); var st = acc?.Funcs?.UserSyncData?.UserStatusDtoInfo; var nm = st?.Name ?? account.Name; }
-                        <span class="app-account-option">
-                        <PlayerAvatar IconId="@(st?.MainCharacterIconId ?? 0)" Name="@nm" Size="28" />
+                    <span class="app-account-who">
+                        <b>@ResourceStrings.AddAccount</b>
+                    </span>
+                    <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" />
+                </a>
+            </div>
+        }
+        else
+        {
+            <MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Class="app-account-menu" PopoverClass="app-account-popover">
+                <ActivatorContent>
+                    @{ AccountManager.TryGet(AccountSelection.CurrentUserId, out var current); var status = current?.Funcs?.UserSyncData?.UserStatusDtoInfo; var accountName = current?.AccountInfo?.Name ?? AuthOption.Value.Accounts.FirstOrDefault(a => a.UserId == AccountSelection.CurrentUserId)?.Name; var name = status?.Name ?? accountName; }
+                    <button type="button" class="app-account-pill" aria-haspopup="menu" @onclick="context.OpenAsync" @onkeydown="@(e => e.Key == "Escape" ? context.CloseAsync() : Task.CompletedTask)" aria-label="@string.Format(ResourceStrings.AppearanceTitleFormat, ResourceStrings.SwitchAccount, name)">
+                        <PlayerAvatar IconId="@(status?.MainCharacterIconId ?? 0)" Name="@name" Size="34" />
                         <span class="app-account-who">
-                            <b>@nm</b>
-                            @if (st != null)
+                            <b>@name</b>
+                            @if (status != null)
                             {
-                                <small>@account.Name · @Tr("[CommonLevelFormat]", st.Rank)</small>
+                                <small>@accountName · @Tr("[CommonLevelFormat]", status.Rank)</small>
                             }
                         </span>
-                        </span>
-                    </MudMenuItem>
-                }
-            </ChildContent>
-        </MudMenu>
+                        <MudIcon Icon="@Icons.Material.Filled.ExpandMore" Size="Size.Small" />
+                    </button>
+                </ActivatorContent>
+                <ChildContent>
+                    @foreach (var account in AuthOption.Value.Accounts)
+                    {
+                        <MudMenuItem Class="@(account.UserId == AccountSelection.CurrentUserId ? "mud-selected-item" : null)" aria-current="@(account.UserId == AccountSelection.CurrentUserId ? "true" : null)" OnClick="() => AccountSelection.CurrentUserId = account.UserId">
+                            @{ AccountManager.TryGet(account.UserId, out var acc); var st = acc?.Funcs?.UserSyncData?.UserStatusDtoInfo; var nm = st?.Name ?? account.Name; }
+                            <span class="app-account-option">
+                            <PlayerAvatar IconId="@(st?.MainCharacterIconId ?? 0)" Name="@nm" Size="28" />
+                            <span class="app-account-who">
+                                <b>@nm</b>
+                                @if (st != null)
+                                {
+                                    <small>@account.Name · @Tr("[CommonLevelFormat]", st.Rank)</small>
+                                }
+                            </span>
+                            </span>
+                        </MudMenuItem>
+                    }
+                </ChildContent>
+            </MudMenu>
+        }
         <MudSpacer />
         <ServerClock />
         <MudSelect T="string" Label="@Tr("[GameSettingTextLanguage]")" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="app-language-select" PopoverClass="app-language-popover" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.Language" @bind-Value="SelectedLanguage" ToStringFunc="@(name => Languages.FirstOrDefault(x => x.Name == name).Label ?? name)">
