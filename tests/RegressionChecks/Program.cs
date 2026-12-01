@@ -33,6 +33,7 @@ using MementoMori.Ortega.Share.Data.Item;
 using MementoMori.Ortega.Share.Data.LocalRaid;
 using MementoMori.Ortega.Share.Data.MyPage;
 using MementoMori.Ortega.Share.Data.PopularityVote;
+using MementoMori.Ortega.Share.Data.Shop;
 using MementoMori.Ortega.Share.Data.TradeShop;
 using PopularityVoteApi = MementoMori.Ortega.Share.Data.ApiInterface.PopularityVote;
 using MementoMori.WebUI.Services;
@@ -121,7 +122,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("growth history snapshot retention, post-merge snapshots, cache and AssetCache error safety", CheckGrowthHistoryAndAssetCache),
     ("core sync merges, DisableAll deregistration, BattleLog/Bounty formatting, language persistence and stuck-present dedup", CheckCoreAndUiFixes),
     ("upstream ports: tower remaining sweeps, optional WeeklyTopics, text fallback, freebies/toggles, LocalRaid options and BattleLog summary", CheckUpstreamPortedFixes),
-    ("guild overview, player profile/friend/block APIs, BookSort automation, PathBase and platform theme sync", CheckGuildProfileBookSortAndPathBase)
+    ("guild overview, player profile/friend/block APIs, BookSort automation, PathBase and platform theme sync", CheckGuildProfileBookSortAndPathBase),
+    ("5.3.0 web-store dialog protocol", Check530Protocol)
 };
 var runDir = Directory.CreateTempSubdirectory("mementomori-checks-");
 var originalCwd = Directory.GetCurrentDirectory();
@@ -1236,7 +1238,7 @@ static void VerifyLiveMasterDirectory(string masterDir)
         Directory.SetCurrentDirectory(tempDir.FullName);
         Masters.TextResourceTable.SetLanguageType(LanguageType.zhCN);
         var ok = Masters.LoadAllMasters();
-        Require(ok, "Masters.LoadAllMasters() returned false on live 5.2.0 Master directory");
+        Require(ok, "Masters.LoadAllMasters() returned false on live Master directory");
         Require(Masters.AutoBattleEnemyTable.Count() == 0 && Masters.BossBattleEnemyTable.Count() == 0 && Masters.TowerBattleEnemyTable.Count() == 0,
             "Unused large enemy tables should be skipped during LoadAllMasters");
         Require(Masters.CharacterTable.Count() > 0 && Masters.ItemTable.Count() > 0 && Masters.QuestTable.Count() > 0,
@@ -1249,7 +1251,7 @@ static void VerifyLiveMasterDirectory(string masterDir)
             Require(Masters.LimitedLoginBonusRewardListTable.GetById(lb.RewardListId) != null, $"Missing RewardListId {lb.RewardListId} for LimitedLoginBonus {lb.Id}");
         foreach (var ar in Masters.AchieveRankingRewardTable.GetArray())
             Require(!MementoMoriFuncs.FormatAchieveRankingTargetDescription(ar).Contains("{0}"), $"Unformatted placeholder in AchieveRankingReward {ar.Id}");
-        Console.WriteLine($"PASS: verified live 5.2.0 Master ({Masters.CharacterTable.Count()} characters, {Masters.QuestTable.Count()} quests, {Masters.LimitedEventTable.Count()} limited events; 3 large enemy tables skipped)");
+        Console.WriteLine($"PASS: verified live Master ({Masters.CharacterTable.Count()} characters, {Masters.QuestTable.Count()} quests, {Masters.LimitedEventTable.Count()} limited events; 3 large enemy tables skipped)");
     }
     finally
     {
@@ -2563,6 +2565,30 @@ static async Task CheckGuildProfileBookSortAndPathBase()
     themeSync.ThemeChanged += dark => observedDark = dark;
     themeSync.NotifyTheme("dark", true);
     Require(observedDark == true && themeSync.Mode == "dark", "PlatformThemeSync did not notify theme change");
+}
+
+static Task Check530Protocol()
+{
+    Require((int)WebStoreDescriptionDialogDisplayType.None == 0
+            && (int)WebStoreDescriptionDialogDisplayType.Link == 1
+            && (int)WebStoreDescriptionDialogDisplayType.NoLink == 2,
+        "5.3.0 WebStoreDescriptionDialogDisplayType enum values mismatch");
+
+    var banner = MessagePackSerializer.Deserialize<ShopBannerInfo>(MessagePackSerializer.ConvertFromJson(
+        """{"ShopBannerDisplayType":1,"DisplayTextKey":"[Banner]","NoticeGroupId":7,"IsDisplayCopyButton":true,"WebStoreDescriptionDialogDisplayType":1}"""));
+    Require(banner.WebStoreDescriptionDialogDisplayType == WebStoreDescriptionDialogDisplayType.Link && banner.IsDisplayCopyButton,
+        "ShopBannerInfo failed to decode 5.3.0 WebStoreDescriptionDialogDisplayType");
+
+    var panel = MessagePackSerializer.Deserialize<ShopProductWebStoreGuidancePanel>(MessagePackSerializer.ConvertFromJson(
+        """{"IsDisplayCopyButton":true,"NoticeGroupId":9,"WebStoreDescriptionDialogDisplayType":2}"""));
+    Require(panel.WebStoreDescriptionDialogDisplayType == WebStoreDescriptionDialogDisplayType.NoLink && panel.NoticeGroupId == 9,
+        "ShopProductWebStoreGuidancePanel failed to decode 5.3.0 WebStoreDescriptionDialogDisplayType");
+
+    var legacyBanner = MessagePackSerializer.Deserialize<ShopBannerInfo>(MessagePackSerializer.ConvertFromJson(
+        """{"DisplayTextKey":"[Legacy]"}"""));
+    Require(legacyBanner.WebStoreDescriptionDialogDisplayType == WebStoreDescriptionDialogDisplayType.None,
+        "Legacy ShopBannerInfo without WebStoreDescriptionDialogDisplayType did not default to None");
+    return Task.CompletedTask;
 }
 
 static void ReplaceClient(MementoNetworkManager network, string field, HttpClient replacement)

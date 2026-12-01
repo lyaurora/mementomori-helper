@@ -7,7 +7,7 @@
 
 A cross-platform assistant for Memento Mori: it claims rewards and runs dailies on a schedule, and lets you view characters, items, guild overview, battle summaries and player profiles, as well as buy, invoke and chat from a browser or the Android app.
 
-This is a maintained fork of [moonheart/mementomori-helper](https://github.com/moonheart/mementomori-helper) that keeps the original Blazor WebUI and MAUI Android app. It runs on .NET 10, its game protocol is synced to client **5.2.0**, and the UI is available in English, 简体中文, 繁體中文, 日本語 and 한국어 (with automatic English fallback for missing Master text entries). Prebuilt packages are published for Windows / Linux / macOS, multi-arch Docker images, and Android APK.
+This is a maintained fork of [moonheart/mementomori-helper](https://github.com/moonheart/mementomori-helper) that keeps the original Blazor WebUI and MAUI Android app. It runs on .NET 10, its game protocol is synced to client **5.3.0**, and the UI is available in English, 简体中文, 繁體中文, 日本語 and 한국어 (with automatic English fallback for missing Master text entries). Prebuilt packages are published for Windows / Linux / macOS, multi-arch Docker images, and Android APK.
 
 ## **Disclaimer**
 

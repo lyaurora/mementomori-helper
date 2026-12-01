@@ -21,7 +21,9 @@ RemoteApk = _module.RemoteApk
 
 def latest_version():
     with urllib.request.urlopen("https://mememori-game.com/apps/vars.js", timeout=30) as response:
-        match = re.search(r"/apps/mementomori_(\d+\.\d+\.\d+)\.apk", response.read().decode("utf-8", "replace"))
+        raw = response.read()
+    encoding = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+    match = re.search(r"/apps/mementomori_(\d+\.\d+\.\d+)\.apk", raw.decode(encoding, "replace"))
     if not match:
         raise ValueError("vars.js did not provide a game version")
     return match.group(1)

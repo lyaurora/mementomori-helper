@@ -7,7 +7,7 @@
 
 《メメントモリ》的跨平台助手：定时领取奖励、完成日常，也可以在浏览器或 Android 客户端里查看角色、物品与公会详情，进行购买、抽卡、聊天、查看战报和玩家名片。
 
-本项目是 [moonheart/mementomori-helper](https://github.com/moonheart/mementomori-helper) 的维护分支，继续维护原有的 Blazor WebUI 与 MAUI Android 客户端。运行于 .NET 10，游戏协议已同步到客户端 **5.2.0**，界面支持简体中文、繁體中文、English、日本語、한국어（缺失译文自动回退英文）。提供 Windows / Linux / macOS 独立压缩包、多架构 Docker 镜像与 Android APK。
+本项目是 [moonheart/mementomori-helper](https://github.com/moonheart/mementomori-helper) 的维护分支，继续维护原有的 Blazor WebUI 与 MAUI Android 客户端。运行于 .NET 10，游戏协议已同步到客户端 **5.3.0**，界面支持简体中文、繁體中文、English、日本語、한국어（缺失译文自动回退英文）。提供 Windows / Linux / macOS 独立压缩包、多架构 Docker 镜像与 Android APK。
 
 ## **免责声明**
 

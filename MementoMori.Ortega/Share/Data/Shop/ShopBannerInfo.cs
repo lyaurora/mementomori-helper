@@ -23,4 +23,6 @@ public class ShopBannerInfo
 
     public bool IsDisplayCopyButton { get; set; }
 
+    public WebStoreDescriptionDialogDisplayType WebStoreDescriptionDialogDisplayType { get; set; }
+
 }
