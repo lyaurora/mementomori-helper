@@ -14,8 +14,31 @@
     margin-bottom: 16px;
 }
 
-.character-hero > :first-child {
+.character-hero-identity {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.character-hero-identity > :first-child {
     flex: none;
+}
+
+.character-mobile-nav {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    margin-inline-start: auto;
+}
+
+.character-mobile-nav ::deep .mud-icon-button {
+    width: 34px;
+    height: 34px;
+    padding: 4px;
+    border-color: var(--mud-palette-lines-default);
 }
 
 .character-selected-name {
@@ -65,7 +88,7 @@
 
 .character-stat-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
     gap: 6px;
     margin: 0;
 }
@@ -109,17 +132,102 @@
     line-height: 1.6;
 }
 
-.character-page ::deep .character-grid {
+.character-page ::deep .character-grid-card {
+    overflow: hidden;
+}
+
+.character-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.character-toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.character-toolbar ::deep .character-search {
+    flex: 1 1 11rem;
+    min-width: 0;
+    margin: 0;
+}
+
+.character-toolbar ::deep .character-search .mud-input {
+    min-height: 36px;
+    font-size: .875rem;
+}
+
+.character-toolbar ::deep .character-search .mud-input-root {
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
+
+.character-sort-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.character-sort-group {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    padding: 16px;
+}
+
+.character-sort-controls ::deep .character-sort-dir {
+    width: 32px;
+    height: 32px;
+    padding: 4px;
+    border-color: var(--mud-palette-lines-default);
+}
+
+.character-element-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.character-element-chip {
+    padding-inline: 10px;
+}
+
+.character-element-icon {
+    display: block;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+}
+
+.character-grid-empty {
+    display: flex;
+    justify-content: center;
+    padding: 28px 16px;
+}
+
+.character-grid-wrap {
+    position: relative;
+}
+
+.character-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+    justify-items: center;
+    align-content: start;
+    gap: 6px;
+    padding: 14px 16px 16px;
 }
 
 .character-choice {
     display: block;
     flex: none;
-    padding: 5px;
+    padding: 4px;
     border: 1px solid transparent;
     border-radius: 14px;
     background: transparent;
@@ -144,15 +252,32 @@
     }
 }
 
+@media (pointer: coarse) {
+    .character-mobile-nav ::deep .mud-icon-button,
+    .character-sort-controls ::deep .character-sort-dir {
+        width: 40px;
+        height: 40px;
+    }
+}
+
 @media (max-width: 599.98px) {
     .character-page ::deep .character-panel {
         padding: 16px;
     }
 
-    .character-page ::deep .character-grid {
-        justify-content: center;
-        padding: 8px 6px;
-        gap: 0;
+    .character-toolbar {
+        padding: 12px;
+        gap: 8px;
+    }
+
+    .character-grid {
+        grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+        padding: 10px 8px 24px;
+        gap: 4px;
+    }
+
+    .character-choice {
+        padding: 3px;
     }
 }
 
@@ -162,6 +287,9 @@
         position: sticky;
         top: 68px; /* the column's own resting offset, so it doesn't drop 12px when the page starts scrolling */
         align-self: flex-start;
+    }
+
+    .character-page ::deep .character-panel {
         max-height: calc(100dvh - 84px);
         overflow: auto;
     }
@@ -173,10 +301,31 @@
         order: -1;
     }
 
-    .character-page ::deep .character-grid {
+    .character-hero {
+        flex-wrap: wrap;
+    }
+
+    .character-mobile-nav {
+        display: flex;
+    }
+
+    .character-grid {
         max-height: 42vh;
         max-height: 42dvh;
         overflow-y: auto;
+        padding-bottom: 24px;
+    }
+
+    .character-grid-wrap::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 28px;
+        pointer-events: none;
+        border-radius: 0 0 20px 20px;
+        background: linear-gradient(to bottom, transparent, var(--mud-palette-surface));
     }
 }
 

@@ -41,8 +41,10 @@
     .character-icon .icon-level {
         position: absolute;
         top: 2px;
-        right: 6px;
-        font-size: 24px;
+        right: 4px;
+        font-size: 22px;
+        line-height: 1.15;
+        white-space: nowrap;
         z-index: 11;
         text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 3px #000;
     }
@@ -68,14 +70,17 @@
     .character-icon .icon-rarity-star-container {
         position: absolute;
         bottom: 6px;
+        left: 0;
+        right: 0;
         z-index: 11;
-        left: 20px;
+        display: flex;
+        justify-content: center;
         line-height: 0;
     }
 
         .character-icon .icon-rarity-star-container .icon-rarity-star {
-            display: inline-block;
+            display: block;
             height: 20px;
             width: 20px;
-            margin: 0 -3px 0 0
+            margin: 0 -1.5px;
         }

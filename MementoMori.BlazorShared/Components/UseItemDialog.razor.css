@@ -48,12 +48,39 @@
     white-space: nowrap;
 }
 
+span.use-item-owned {
+    margin-inline-start: 6px;
+}
+
 div.use-item-owned {
     white-space: normal;
 }
 
-.use-item-dialog ::deep .use-item-count {
+.use-item-quantity-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    min-width: 0;
+}
+
+.use-item-quantity-row ::deep .use-item-count {
+    flex: 1 1 auto;
+    min-width: 0;
     margin: 0;
+}
+
+.use-item-quick-buttons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.use-item-quick-buttons ::deep .mud-button {
+    min-width: 2.5rem;
+    min-height: 40px;
+    padding-inline: 10px;
+    font-variant-numeric: tabular-nums;
 }
 
 .use-item-dialog ::deep .use-item-count input,
@@ -122,8 +149,8 @@ div.use-item-owned {
 /* Landscape phones: amount field beside the slider, so everything fits above the pinned button row instead of scrolling under it. */
 @media (max-height: 500px) {
     .use-item-dialog {
-        grid-template-columns: 8.5rem minmax(0, 1fr);
-        align-items: center;
+        grid-template-columns: minmax(14rem, auto) minmax(0, 1fr);
+        align-items: end;
         gap: 12px 16px;
         padding-top: 14px;
     }
@@ -131,6 +158,10 @@ div.use-item-owned {
     .use-item-summary,
     .use-item-result,
     .use-item-actions {
+        grid-column: 1 / -1;
+    }
+
+    .use-item-dialog:not(:has(.use-item-slider)) .use-item-quantity-row {
         grid-column: 1 / -1;
     }
 

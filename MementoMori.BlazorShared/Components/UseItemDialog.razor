@@ -17,13 +17,29 @@
                 @* Shop: Count is the buyable maximum, not an owned count, so show the cost of the chosen amount instead. *@
                 <div class="use-item-name">@Name @if (CostText == null) { <span class="use-item-owned">× @Count.ToString("N0")</span> } else { <div class="use-item-owned">@CostText(_useCount)</div> }</div>
             </div>
-            <MudNumericField T="long" @ref="_countField" Class="use-item-count" Label="@ButtonText" Min="1L" Max="@Count" @bind-Value="_useCount" InputMode="InputMode.numeric" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense" OnBlur="_ => StateHasChanged()" />
-            <MudSlider T="long" Class="use-item-slider" Min="1L" Max="@Count" ValueLabel="true" @bind-Value="_useCount">
-                @ButtonText @_useCount
-            </MudSlider>
+            <div class="use-item-quantity-row">
+                <MudNumericField T="long" @ref="_countField" Class="use-item-count" Label="@ResourceStrings.Quantity" Min="1L" Max="@Count" @bind-Value="_useCount" InputMode="InputMode.numeric" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense" OnBlur="_ => StateHasChanged()" />
+                <div class="use-item-quick-buttons">
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Class="use-item-step-btn"
+                               Disabled="_processing || _buyed || _useCount <= 1"
+                               OnClick="() => SetCount(_useCount - 1)">-1</MudButton>
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Class="use-item-step-btn"
+                               Disabled="_processing || _buyed || _useCount >= Count"
+                               OnClick="() => SetCount(_useCount + 1)">+1</MudButton>
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Class="use-item-max-btn"
+                               Disabled="_processing || _buyed || Count <= 1 || _useCount >= Count"
+                               OnClick="() => SetCount(Count)">@ResourceStrings.Max</MudButton>
+                </div>
+            </div>
+            @if (Count > 1)
+            {
+                <MudSlider T="long" Class="use-item-slider" Min="1L" Max="@Count" ValueLabel="true" @bind-Value="_useCount">
+                    @_useCount.ToString("N0") / @Count.ToString("N0")
+                </MudSlider>
+            }
             <pre class="use-item-result">@message</pre>
             <div class="use-item-actions">
-                <MudButton OnClick="@Cancel">@Masters.TextResourceTable.Get("[CommonCloseLabel]")</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="@Cancel">@Masters.TextResourceTable.Get("[CommonCloseLabel]")</MudButton>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@UseItem" Disabled="_processing || _buyed || _countField?.HasErrors == true || _useCount < 1 || _useCount > Count">
                     @if (_processing)
                     {
@@ -67,6 +83,11 @@
     private bool _processing;
 
     private bool _buyed;
+
+    private void SetCount(long value)
+    {
+        _useCount = Math.Clamp(value, 1L, Math.Max(1L, Count));
+    }
 
     private void Cancel()
     {

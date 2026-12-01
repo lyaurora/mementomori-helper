@@ -12,7 +12,6 @@
 
 <div class="equipment-info @(MiniMode ? "equipment-info-compact" : "")">
     <section class="equipment-section">
-        <h3 class="equipment-section-title">@ResourceStrings.Name</h3>
         <div class="equipment-name-row">
             <span class="equipment-icon">
                 @if (AtlasManager.GetEquipmentIcon(equipmentMb) is { } icon)
@@ -29,7 +28,7 @@
     </section>
     <section class="equipment-section">
         <h3 class="equipment-section-title">@Tr("[CharacterEquipmentBasicEffect]")</h3>
-        <dl class="equipment-stat-grid">
+        <dl class="equipment-stat-grid equipment-stat-single">
             <div class="equipment-stat">
                 <dt>@(Tr(baseEffect.BattleParameterType))</dt>
                 <dd>@(ParameterUtil.GetBattleParameterValueText(baseEffect))</dd>
@@ -99,8 +98,15 @@
                         value = ParameterUtil.GetBaseParameterValueText(info.BaseParameterChangeInfo.ChangeParameterType, info.BaseParameterChangeInfo.Value);
                     }
 
-                    <div class="equipment-effect" aria-disabled="@(ChangedSetEquipmentCount < info.RequiredEquipmentCount ? "true" : "false")">
-                        <dt>@Tr("[EquipmentSet]", info.RequiredEquipmentCount)</dt>
+                    var inactive = ChangedSetEquipmentCount < info.RequiredEquipmentCount;
+                    <div class="equipment-effect" aria-disabled="@(inactive ? "true" : "false")">
+                        <dt>
+                            <span>@Tr("[EquipmentSet]", info.RequiredEquipmentCount)</span>
+                            @if (inactive)
+                            {
+                                <span class="equipment-inactive-badge">@ResourceStrings.Inactive</span>
+                            }
+                        </dt>
                         <dd><span>@key</span><strong>@value</strong></dd>
                     </div>
                 }
@@ -114,27 +120,34 @@
         var desKeys = new[] {skillDescriptionMb.Description1Key, skillDescriptionMb.Description2Key, skillDescriptionMb.Description3Key};
 
         <section class="equipment-section">
-            <h3 class="equipment-section-title">@Tr("[CharacterEquipmentExclusiveSkillEffect]")</h3>
+            <h3 class="equipment-section-title">@StripLeadingSquare(Tr("[CharacterEquipmentExclusiveSkillEffect]"))</h3>
             <dl class="equipment-effect-list">
                 @for (var i = 0; i < OrtegaConst.Equipment.ActiveExclusiveSkillRaritys.Count; i++)
                 {
                     var r = OrtegaConst.Equipment.ActiveExclusiveSkillRaritys[i];
+                    var inactive = equipmentMb.RarityFlags < r;
                     var label = $"Lv.{i + 1}";
-                    if (equipmentMb.RarityFlags < r)
+                    if (inactive)
                     {
                         label = $"{label} {Tr("[EquipmentExclusiveSkillReleaseConditionFormat]", Tr(r))}";
                     }
 
                     var i1 = i;
-                    <div class="equipment-effect" aria-disabled="@(equipmentMb.RarityFlags < r ? "true" : "false")">
-                        <dt>@label</dt>
+                    <div class="equipment-effect" aria-disabled="@(inactive ? "true" : "false")">
+                        <dt>
+                            <span>@label</span>
+                            @if (inactive)
+                            {
+                                <span class="equipment-inactive-badge">@ResourceStrings.Inactive</span>
+                            }
+                        </dt>
                         <dd class="equipment-description">@Tr(desKeys[i1])</dd>
                     </div>
                 }
             </dl>
         </section>
         <section class="equipment-section">
-            <h3 class="equipment-section-title">@Tr("[CharacterEquipmentExclusivePassiveEffect]")</h3>
+            <h3 class="equipment-section-title">@StripLeadingSquare(Tr("[CharacterEquipmentExclusivePassiveEffect]"))</h3>
             <dl class="equipment-stat-grid">
                 @foreach (var info in effectMb.BaseParameterChangeInfoList ?? Array.Empty<BaseParameterChangeInfo>())
                 {
@@ -152,20 +165,40 @@
         </section>
     }
     @{
-        var sphereIds = new[] {EquipmentDtoInfo.SphereId1, EquipmentDtoInfo.SphereId2, EquipmentDtoInfo.SphereId3, EquipmentDtoInfo.SphereId4};
+        var equippedSpheres = new[] {EquipmentDtoInfo.SphereId1, EquipmentDtoInfo.SphereId2, EquipmentDtoInfo.SphereId3, EquipmentDtoInfo.SphereId4}
+            .Where(d => d > 0)
+            .Select(id => Masters.SphereTable.GetById(id))
+            .Where(mb => mb != null)
+            .ToList();
         <section class="equipment-section">
             <h3 class="equipment-section-title">@Tr("[CommonSphereLabel]")</h3>
-            <div class="equipment-spheres">
-                @foreach (var id in sphereIds.Where(d => d > 0))
-                {
-                    var sphereMb = Masters.SphereTable.GetById(id);
-                    var name = $"{Tr(sphereMb.NameKey)} Lv{sphereMb.Lv}";
-                    var (key, value) = ParameterUtil.GetBaseOrBattleParameterChangeText(sphereMb.BattleParameterChangeInfo, sphereMb.BaseParameterChangeInfo);
-                    <div title="@($"{name} {key} {value}")">
-                        <SphereIcon SphereMb="sphereMb" Size="@(MiniMode ? 48 : 48)"></SphereIcon>
-                    </div>
-                }
-            </div>
+            @if (equippedSpheres.Count == 0)
+            {
+                <div class="equipment-spheres-empty">@ResourceStrings.NotEquipped</div>
+            }
+            else
+            {
+                <ul class="equipment-spheres">
+                    @foreach (var sphereMb in equippedSpheres)
+                    {
+                        var sphereName = Tr(sphereMb.NameKey);
+                        var (key, value) = ParameterUtil.GetBaseOrBattleParameterChangeText(sphereMb.BattleParameterChangeInfo, sphereMb.BaseParameterChangeInfo);
+                        <li class="equipment-sphere-item">
+                            <SphereIcon SphereMb="sphereMb" Size="48" />
+                            <div class="equipment-sphere-meta">
+                                <div class="equipment-sphere-name">
+                                    <span>@sphereName</span>
+                                    <span class="equipment-sphere-lv">Lv.@sphereMb.Lv</span>
+                                </div>
+                                <div class="equipment-sphere-effect">
+                                    <span>@key</span>
+                                    <strong>@value</strong>
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
         </section>
     }
 </div>
@@ -196,5 +229,7 @@
         baseEffect = EquipmentUtil.GetEquipmentReinforcementBaseParameter(EquipmentDtoInfo.EquipmentId, EquipmentDtoInfo.ReinforcementLv);
         sacredType = EquipmentDtoInfo.GetSacredTreasureType();
     }
+
+    private static string StripLeadingSquare(string text) => string.IsNullOrEmpty(text) ? text : text.TrimStart('■', '▪', '□', ' ');
 
 }

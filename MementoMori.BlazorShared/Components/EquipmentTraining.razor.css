@@ -81,7 +81,7 @@
 
 .training-equipment-stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: .2rem .85rem;
 }
 
@@ -107,7 +107,8 @@
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     line-height: 1.5;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .training-target ::deep .mud-slider {

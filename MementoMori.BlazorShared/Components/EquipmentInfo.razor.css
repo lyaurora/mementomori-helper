@@ -47,7 +47,9 @@
 
 .equipment-number,
 .equipment-stat dd,
-.equipment-effect strong {
+.equipment-effect strong,
+.equipment-sphere-lv,
+.equipment-sphere-effect strong {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
@@ -57,6 +59,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: .65rem 1rem;
     margin: 0;
+}
+
+.equipment-stat-single {
+    grid-template-columns: minmax(0, 1fr);
 }
 
 .equipment-stat {
@@ -73,6 +79,13 @@
     font-size: .75rem;
     line-height: 1.5;
     overflow-wrap: anywhere;
+}
+
+.equipment-effect dt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
 }
 
 .equipment-stat dd,
@@ -111,7 +124,20 @@
 
 .equipment-effect[aria-disabled="true"],
 .equipment-effect[aria-disabled="true"] dt {
-    color: var(--mud-palette-text-disabled);
+    color: var(--mud-palette-text-secondary);
+}
+
+.equipment-inactive-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 6px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 999px;
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-secondary);
+    font-size: .6875rem;
+    font-weight: 500;
+    line-height: 1.5;
 }
 
 .equipment-effect .equipment-description {
@@ -120,11 +146,70 @@
     white-space: pre-line;
 }
 
+.equipment-spheres-empty {
+    color: var(--mud-palette-text-secondary);
+    font-size: .8125rem;
+    line-height: 1.5;
+}
+
 .equipment-spheres {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 0;
+    padding: 3px;
+    list-style: none;
+}
+
+.equipment-sphere-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: var(--mud-palette-surface);
+}
+
+.equipment-sphere-meta {
+    display: grid;
+    gap: 2px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.equipment-sphere-name {
     display: flex;
     flex-wrap: wrap;
-    gap: .75rem;
-    overflow: hidden;
+    align-items: baseline;
+    gap: 4px 6px;
+    font-size: .8125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.equipment-sphere-lv {
+    color: var(--app-text-3);
+    font-size: .75rem;
+    font-weight: 500;
+}
+
+.equipment-sphere-effect {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 2px 8px;
+    color: var(--mud-palette-text-secondary);
+    font-size: .8125rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.equipment-sphere-effect strong {
+    color: var(--mud-palette-text-primary);
+    font-weight: 650;
 }
 
 .equipment-info-compact {

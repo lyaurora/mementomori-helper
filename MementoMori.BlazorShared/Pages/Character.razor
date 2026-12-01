@@ -10,15 +10,22 @@
 @using MementoMori.Ortega.Share.Data.DtoInfo
 @using MementoMori.Ortega.Share.Enums
 @using MementoMori.Ortega.Share.Utils
+@using MementoMori.WebUI.UI
 @using ReactiveUI
 @using System.Reactive.Linq
+@inject IJSRuntime JS
+@inject AtlasManager AtlasManager
 @inherits MementoMori.BlazorShared.Models.AccountComponent
 @page "/Character"
 
 <PageTitle>@Masters.TextResourceTable.Get("[CommonFooterCharacterButtonLabel]")</PageTitle>
 <div class="character-page">
 @* Login state is read live so the banner goes away as soon as a login succeeds; other errors only show once logged in. *@
-@{ var alert = Funcs.LoginOk ? alertMessage : Funcs.Logining ? null : ResourceStrings.PleaseLogin; }
+@{
+    var alert = Funcs.LoginOk ? alertMessage : Funcs.Logining ? null : ResourceStrings.PleaseLogin;
+    var allCharacters = _userSyncData?.UserCharacterDtoInfos ?? [];
+    var filteredCharacters = GetFilteredCharacters(allCharacters);
+}
 @if (!string.IsNullOrEmpty(alert))
 {
     <MudAlert Severity="Severity.Warning">@alert</MudAlert>
@@ -26,14 +33,27 @@
 <MudGrid>
     @if (_selectedCharactor != null)
     {
-        var cmb = Masters.CharacterTable.GetById(_selectedCharactor.CharacterId);
-        var name = cmb == null ? _selectedCharactor.CharacterId.ToString() : Masters.TextResourceTable.Get(cmb.NameKey);
+        var name = GetCharacterName(_selectedCharactor.CharacterId);
 
-        <MudItem xs="12" sm="12" md="5" lg="4" Class="character-side">
+        <MudItem xs="12" sm="12" md="5" lg="5" xl="4" Class="character-side">
             <MudPaper Class="character-panel" Elevation="0">
             <div class="character-hero">
-                <CharacterIcon Size="64" UserCharacterInfo="@Funcs.UserSyncData.GetUserCharacterInfoByUserCharacterDtoInfo(_selectedCharactor)"/>
-                <div class="character-selected-name">@name</div>
+                <div class="character-hero-identity">
+                    <CharacterIcon Size="64" UserCharacterInfo="@Funcs.UserSyncData.GetUserCharacterInfoByUserCharacterDtoInfo(_selectedCharactor)"/>
+                    <div class="character-selected-name">@name</div>
+                </div>
+                <div class="character-mobile-nav">
+                    <MudIconButton Icon="@Icons.Material.Rounded.ChevronLeft" Size="Size.Small" Variant="Variant.Outlined"
+                                   Disabled="@(filteredCharacters.Count <= 1)"
+                                   title="@ResourceStrings.Previous" aria-label="@ResourceStrings.Previous"
+                                   OnClick="() => StepCharacter(filteredCharacters, -1)" />
+                    <MudIconButton Icon="@Icons.Material.Rounded.ChevronRight" Size="Size.Small" Variant="Variant.Outlined"
+                                   Disabled="@(filteredCharacters.Count <= 1)"
+                                   title="@ResourceStrings.Next" aria-label="@ResourceStrings.Next"
+                                   OnClick="() => StepCharacter(filteredCharacters, 1)" />
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Rounded.ArrowUpward"
+                               OnClick="ScrollToRosterAsync">@ResourceStrings.BackToRoster</MudButton>
+                </div>
             </div>
             <MudTabs MinimumTabWidth="20px" HeaderPosition="TabHeaderPosition.Before">
                 <ChildContent>
@@ -42,7 +62,7 @@
                             <section class="character-stat-group character-power">
                                 <h2 class="character-group-title">@Masters.TextResourceTable.Get("[CommonBattlePowerLabel]")</h2>
                                 @{
-                                    var battlePower = BattlePowerCalculatorUtil.GetUserCharacterBattlePower(ViewModel.UserId, _selectedCharactor);
+                                    var battlePower = GetBattlePower(_selectedCharactor);
                                 }
                                 <p class="character-power-value">@battlePower.ToString("N0")</p>
                             </section>
@@ -51,10 +71,10 @@
                                 <dl class="character-stat-grid">
                                     @foreach (var type in EnumUtil.GetValueList<BaseParameterType>())
                                     {
-                                        var name = Masters.TextResourceTable.Get(type);
+                                        var statName = Masters.TextResourceTable.Get(type);
                                         var value = _baseParameter.GetValue(type);
                                         <div class="character-stat">
-                                            <dt>@name</dt>
+                                            <dt>@statName</dt>
                                             <dd>@(value.ToString("N0"))</dd>
                                         </div>
                                     }
@@ -65,10 +85,10 @@
                                 <dl class="character-stat-grid character-battle-stats">
                                     @foreach (var type in EnumUtil.GetValueList<BattleParameterType>())
                                     {
-                                        var name = Masters.TextResourceTable.Get(type);
+                                        var statName = Masters.TextResourceTable.Get(type);
                                         var value = _battleParameter.GetParameter(type);
                                         <div class="character-stat">
-                                            <dt>@name</dt>
+                                            <dt>@statName</dt>
                                             <dd>@(value.ToString("N0"))</dd>
                                         </div>
                                     }
@@ -107,13 +127,72 @@
             </MudPaper>
         </MudItem>
     }
-    <MudItem xs="12" sm="12" md="7" lg="8" Class="character-list">
-        <MudPaper Class="character-grid" Elevation="0">
-            @foreach (var character in (_userSyncData?.UserCharacterDtoInfos ?? new List<UserCharacterDtoInfo>()).OrderByDescending(d => d.RarityFlags))
+    <MudItem xs="12" sm="12" md="7" lg="7" xl="8" Class="character-list">
+        <MudPaper Class="character-grid-card" Elevation="0">
+            <div class="character-toolbar">
+                <div class="character-toolbar-row">
+                    <MudTextField T="string" Class="character-search" @bind-Value="_searchText"
+                                  Placeholder="@ResourceStrings.SearchPlaceholder"
+                                  Variant="Variant.Outlined" Margin="Margin.Dense"
+                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.Search"
+                                  Clearable="true" Immediate="true" />
+                    <div class="character-sort-controls">
+                        <div class="character-sort-group" role="group">
+                            @foreach (var (mode, label) in SortModes)
+                            {
+                                <button type="button" class="app-choice character-sort-btn"
+                                        aria-pressed="@(_sortMode == mode ? "true" : "false")"
+                                        @onclick="() => SetSortMode(mode)">@label</button>
+                            }
+                        </div>
+                        <MudIconButton Class="character-sort-dir" Size="Size.Small" Variant="Variant.Outlined"
+                                       Icon="@(_sortDescending ? Icons.Material.Rounded.ArrowDownward : Icons.Material.Rounded.ArrowUpward)"
+                                       title="@ResourceStrings.SortDirectionToggle"
+                                       aria-label="@ResourceStrings.SortDirectionToggle"
+                                       OnClick="() => _sortDescending = !_sortDescending" />
+                    </div>
+                </div>
+                <div class="character-element-filters" role="group">
+                    <button type="button" class="app-choice character-element-chip"
+                            aria-pressed="@(_selectedElement == ElementType.None ? "true" : "false")"
+                            @onclick="() => _selectedElement = ElementType.None">@ResourceStrings.AllElements</button>
+                    @foreach (var element in FilterElements)
+                    {
+                        var elementLabel = Tr(element);
+                        <button type="button" class="app-choice character-element-chip"
+                                aria-pressed="@(_selectedElement == element ? "true" : "false")"
+                                title="@elementLabel"
+                                @onclick="() => _selectedElement = element">
+                            <img class="character-element-icon" src="@AtlasManager.GetIconCharacterElement(element)" width="18" height="18" alt="" aria-hidden="true" />
+                            <span>@elementLabel</span>
+                        </button>
+                    }
+                </div>
+            </div>
+            @if (filteredCharacters.Count == 0 && allCharacters.Count > 0)
             {
-                <button type="button" @key="character.Guid" class="character-choice" aria-pressed="@((_selectedCharactor?.Guid == character.Guid) ? "true" : "false")" aria-label="@Masters.CharacterTable.GetCharacterName(character.CharacterId)" @onclick="() => SelectCharacter(character)">
-                    <CharacterIcon Size="72" UserCharacterInfo="@Funcs.UserSyncData.GetUserCharacterInfoByUserCharacterDtoInfo(character)"/>
-                </button>
+                <div class="character-grid-empty">
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="ClearFilters">@ResourceStrings.ClearSearch</MudButton>
+                </div>
+            }
+            else
+            {
+                <div class="character-grid-wrap">
+                    <div class="character-grid">
+                        @foreach (var character in filteredCharacters)
+                        {
+                            var charName = GetCharacterName(character.CharacterId);
+                            var level = GetEffectiveLevel(character);
+                            <button type="button" @key="character.Guid" class="character-choice"
+                                    aria-pressed="@((_selectedCharactor?.Guid == character.Guid) ? "true" : "false")"
+                                    aria-label="@charName"
+                                    title="@($"{charName} Lv.{level}")"
+                                    @onclick="() => SelectCharacter(character)">
+                                <CharacterIcon Size="72" UserCharacterInfo="@Funcs.UserSyncData.GetUserCharacterInfoByUserCharacterDtoInfo(character)"/>
+                            </button>
+                        }
+                    </div>
+                </div>
             }
         </MudPaper>
     </MudItem>
@@ -121,17 +200,47 @@
 </div>
 
 @code {
+    private static readonly ElementType[] FilterElements =
+    [
+        ElementType.Blue,
+        ElementType.Red,
+        ElementType.Green,
+        ElementType.Yellow,
+        ElementType.Light,
+        ElementType.Dark
+    ];
+
+    private enum CharacterSortMode
+    {
+        Rarity,
+        Level,
+        BattlePower
+    }
+
+    private static (CharacterSortMode Mode, string Label)[] SortModes =>
+    [
+        (CharacterSortMode.Rarity, ResourceStrings.SortByRarity),
+        (CharacterSortMode.Level, ResourceStrings.SortByLevel),
+        (CharacterSortMode.BattlePower, ResourceStrings.SortByBattlePower)
+    ];
+
     private UserSyncData? _userSyncData;
     private BaseParameter _baseParameter;
     private BattleParameter _battleParameter;
     private UserCharacterDtoInfo _selectedCharactor;
     private MementoMoriFuncs ViewModel;
+    private string _searchText = string.Empty;
+    private ElementType _selectedElement = ElementType.None;
+    private CharacterSortMode _sortMode = CharacterSortMode.Rarity;
+    private bool _sortDescending = true;
+    private readonly Dictionary<string, long> _battlePowerCache = new();
     string alertMessage = "";
 
     protected override async Task AccountChanged()
     {
         ViewModel = Funcs;
         _selectedCharactor = null;
+        _battlePowerCache.Clear();
         // Login replaces UserSyncData (empty while logged out): pick up the new one on login/logout and live sync updates.
         TrackAccountSubscription(Funcs.WhenAnyValue(f => f.LoginOk, f => f.Logining).Skip(1).Subscribe(_ => InvokeAsync(LoadCharacters)));
         TrackAccountSubscription(Funcs.Changed.Where(c => c.PropertyName == nameof(Funcs.UserSyncData)).Sample(TimeSpan.FromMilliseconds(250)).Subscribe(_ => InvokeAsync(LoadCharacters)));
@@ -144,9 +253,17 @@
         {
             alertMessage = string.Empty;
             _userSyncData = ViewModel.UserSyncData;
+            _battlePowerCache.Clear();
             // default to the first tile of the grid (same order as below); keep the selection across a re-login
-            var characters = _userSyncData.UserCharacterDtoInfos;
-            SelectCharacter(characters?.Find(d => d.Guid == _selectedCharactor?.Guid) ?? characters?.OrderByDescending(d => d.RarityFlags).FirstOrDefault());
+            var characters = _userSyncData?.UserCharacterDtoInfos;
+            var defaultCharacter = characters == null
+                ? null
+                : characters
+                    .OrderByDescending(d => d.RarityFlags)
+                    .ThenByDescending(GetEffectiveLevel)
+                    .ThenBy(d => d.CharacterId)
+                    .FirstOrDefault();
+            SelectCharacter(characters?.Find(d => d.Guid == _selectedCharactor?.Guid) ?? defaultCharacter);
         }
         catch (Exception e)
         {
@@ -164,6 +281,94 @@
             _baseParameter = parameter.Item1;
             _battleParameter = parameter.Item2;
             alertMessage = string.Empty;
+        }
+    }
+
+    private static string GetCharacterName(long characterId)
+    {
+        var name = Masters.CharacterTable.GetCharacterName(characterId);
+        return string.IsNullOrEmpty(name) ? characterId.ToString() : name;
+    }
+
+    private long GetEffectiveLevel(UserCharacterDtoInfo character)
+    {
+        if (_userSyncData == null) return character.Level;
+        return _userSyncData.IsLevelLinkMember(character.Guid)
+            ? _userSyncData.GetLevelLinkLevel(character.CharacterId)
+            : character.Level;
+    }
+
+    private long GetBattlePower(UserCharacterDtoInfo character)
+    {
+        if (ViewModel == null) return 0;
+        if (_battlePowerCache.TryGetValue(character.Guid, out var bp)) return bp;
+        bp = BattlePowerCalculatorUtil.GetUserCharacterBattlePower(ViewModel.UserId, character);
+        _battlePowerCache[character.Guid] = bp;
+        return bp;
+    }
+
+    private List<UserCharacterDtoInfo> GetFilteredCharacters(List<UserCharacterDtoInfo> source)
+    {
+        IEnumerable<UserCharacterDtoInfo> query = source;
+        if (_selectedElement != ElementType.None)
+        {
+            query = query.Where(d => Masters.CharacterTable.GetById(d.CharacterId)?.ElementType == _selectedElement);
+        }
+
+        var keyword = _searchText?.Trim();
+        if (!string.IsNullOrEmpty(keyword))
+        {
+            query = query.Where(d => GetCharacterName(d.CharacterId).Contains(keyword, StringComparison.OrdinalIgnoreCase));
+        }
+
+        query = (_sortMode, _sortDescending) switch
+        {
+            (CharacterSortMode.Rarity, true) => query.OrderByDescending(d => d.RarityFlags).ThenByDescending(GetEffectiveLevel).ThenBy(d => d.CharacterId),
+            (CharacterSortMode.Rarity, false) => query.OrderBy(d => d.RarityFlags).ThenBy(GetEffectiveLevel).ThenBy(d => d.CharacterId),
+            (CharacterSortMode.Level, true) => query.OrderByDescending(GetEffectiveLevel).ThenByDescending(d => d.RarityFlags).ThenBy(d => d.CharacterId),
+            (CharacterSortMode.Level, false) => query.OrderBy(GetEffectiveLevel).ThenBy(d => d.RarityFlags).ThenBy(d => d.CharacterId),
+            (CharacterSortMode.BattlePower, true) => query.OrderByDescending(GetBattlePower).ThenByDescending(d => d.RarityFlags).ThenByDescending(GetEffectiveLevel).ThenBy(d => d.CharacterId),
+            (CharacterSortMode.BattlePower, false) => query.OrderBy(GetBattlePower).ThenBy(d => d.RarityFlags).ThenBy(GetEffectiveLevel).ThenBy(d => d.CharacterId),
+            _ => query.OrderByDescending(d => d.RarityFlags).ThenByDescending(GetEffectiveLevel).ThenBy(d => d.CharacterId)
+        };
+
+        return query.ToList();
+    }
+
+    private void SetSortMode(CharacterSortMode mode)
+    {
+        if (_sortMode == mode)
+        {
+            _sortDescending = !_sortDescending;
+            return;
+        }
+
+        _sortMode = mode;
+        _sortDescending = true;
+    }
+
+    private void ClearFilters()
+    {
+        _searchText = string.Empty;
+        _selectedElement = ElementType.None;
+    }
+
+    private void StepCharacter(List<UserCharacterDtoInfo> list, int delta)
+    {
+        if (list.Count <= 1) return;
+        var index = list.FindIndex(d => d.Guid == _selectedCharactor?.Guid);
+        var nextIndex = index < 0 ? 0 : (index + delta + list.Count) % list.Count;
+        SelectCharacter(list[nextIndex]);
+    }
+
+    private async Task ScrollToRosterAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("mementoScrollIntoView", ".character-grid-card");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException or InvalidOperationException)
+        {
         }
     }
 

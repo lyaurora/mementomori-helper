@@ -28,6 +28,13 @@
 }
 @if (Funcs?.LoginOk == true)
 {
+    <div class="items-toolbar">
+        <MudTextField T="string" Class="items-search" @bind-Value="_searchText"
+                      Placeholder="@ResourceStrings.SearchPlaceholder"
+                      Variant="Variant.Outlined" Margin="Margin.Dense"
+                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.Search"
+                      Clearable="true" Immediate="true" />
+    </div>
     <MudTabs Class="items-tabs" MinimumTabWidth="20px">
         <MudTabPanel Text="@Masters.TextResourceTable.Get("[ItemBoxTabEquipment]")">
             @{
@@ -36,7 +43,7 @@
                     .Where(d => d.ItemType == ItemType.Equipment && d.ItemCount > 0)
                     .Select(d => d.ToEquipmentInfo())
                     .Union(equips1)
-                    .Where(d => d.EquipmentMb != null);
+                    .Where(d => d.EquipmentMb != null && MatchesSearch(d.Name));
             }
             <MudTable Class="items-table items-equipment-table" Dense="true" HorizontalScrollbar="true" Virtualize="true" Striped="true"
                       Items="@equips">
@@ -83,21 +90,34 @@
             </MudTable>
         </MudTabPanel>
         <MudTabPanel Text="@Masters.TextResourceTable.Get("[ItemBoxTabConsumption]")">
-            @{ var types = new HashSet<ItemType>
-               {
-                   ItemType.QuestQuickTicket,
-                   ItemType.TreasureChestKey,
-                   ItemType.TreasureChest,
-                   ItemType.CharacterFragment
-               }; }
-            <MudTable Class="items-table items-consumable-table" Dense="true" HorizontalScrollbar="true" Virtualize="true"
-                      Items="@((ViewModel.UserSyncData?.UserItemDtoInfo ?? []).Where(d => types.Contains(d.ItemType) && d.ItemCount > 0).Select(d => d.ToUserItemInfo()).OrderBy(d => d.Item.ItemType).ThenByDescending(d => d.ItemRarityFlags))">
+            @{
+                var types = new HashSet<ItemType>
+                {
+                    ItemType.QuestQuickTicket,
+                    ItemType.TreasureChestKey,
+                    ItemType.TreasureChest,
+                    ItemType.CharacterFragment
+                };
+                var consumables = (ViewModel.UserSyncData?.UserItemDtoInfo ?? [])
+                    .Where(d => types.Contains(d.ItemType) && d.ItemCount > 0)
+                    .Where(d => !_usableOnly || IsUsableConsumable(d))
+                    .Select(d => d.ToUserItemInfo())
+                    .Where(d => MatchesSearch(d.Name))
+                    .OrderByDescending(d => IsUsableConsumable(d.Item))
+                    .ThenBy(d => d.Item.ItemType)
+                    .ThenByDescending(d => d.ItemRarityFlags);
+            }
+            <div class="items-tab-controls">
+                <MudSwitch T="bool" Class="items-usable-toggle" @bind-Value="_usableOnly" Color="Color.Primary" Label="@ResourceStrings.UsableOnly" />
+            </div>
+            <MudTable Class="items-table items-consumable-table" Dense="true" HorizontalScrollbar="true" Virtualize="true" Striped="true"
+                      Items="@consumables">
                 <HeaderContent>
                     <MudTh Class="item-name-column">
                         <MudTableSortLabel SortBy="new Func<UserItemExtensions.UserItemInfo, object>(x => x.Name)">@ResourceStrings.Name</MudTableSortLabel>
                     </MudTh>
                     <MudTh Class="item-action-column">
-                        @ResourceStrings.Operation
+                        <MudTableSortLabel InitialDirection="SortDirection.Descending" SortBy="new Func<UserItemExtensions.UserItemInfo, object>(x => (IsUsableConsumable(x.Item) ? 1 : 0, x.ItemRarityFlags, x.Count))">@ResourceStrings.Operation</MudTableSortLabel>
                     </MudTh>
                     <MudTh Class="item-rarity-column">
                         <MudTableSortLabel SortBy="new Func<UserItemExtensions.UserItemInfo, object>(x => x.ItemRarityFlags)">@Masters.TextResourceTable.Get("[CharacterSortTypeRarity]")</MudTableSortLabel>
@@ -112,35 +132,41 @@
                 <RowTemplate>
                     <MudTd Class="item-name-column" DataLabel="@ResourceStrings.Name">@ItemName(IconOf(context.Item), context.Name)</MudTd>
                     <MudTd Class="item-action-column" DataLabel="@ResourceStrings.Operation">
-                        @if (context.Item.ItemType == ItemType.QuestQuickTicket)
+                        @if (IsUsableConsumable(context.Item))
                         {
                             <MudButton OnClick="() => UseAutoBattleRewardItem(context.Name, context.Item)" Size="Size.Small" Variant="Variant.Outlined">@Masters.TextResourceTable.Get("[ItemBoxButtonUse]")</MudButton>
                         }
                     </MudTd>
-                    <MudTd Class="item-rarity-column" DataLabel="@Masters.TextResourceTable.Get("[CharacterSortTypeRarity]")">@(context.ItemRarityFlags)</MudTd>
-                    <MudTd Class="item-number-column" DataLabel="@ResourceStrings.ItemLimitCount">@context.MaxItemCount.ToString("N0")</MudTd>
+                    <MudTd Class="item-rarity-column" DataLabel="@Masters.TextResourceTable.Get("[CharacterSortTypeRarity]")">@FormatRarity(context.ItemRarityFlags)</MudTd>
+                    <MudTd Class="@(context.MaxItemCount > 0 ? "item-number-column" : "item-number-column item-limit-empty")" DataLabel="@ResourceStrings.ItemLimitCount">@(context.MaxItemCount > 0 ? context.MaxItemCount.ToString("N0") : "—")</MudTd>
                     <MudTd Class="item-number-column" DataLabel="@Masters.TextResourceTable.Get("[CommonOwnCurrencyLabel]")">@context.Count.ToString("N0")</MudTd>
                 </RowTemplate>
             </MudTable>
         </MudTabPanel>
         <MudTabPanel Text="@Masters.TextResourceTable.Get("[ItemBoxTabMaterial]")">
-            @{ var types = new HashSet<ItemType>
-               {
-                   ItemType.CharacterTrainingMaterial,
-                   ItemType.EquipmentReinforcementItem,
-                   ItemType.MatchlessSacredTreasureExpItem,
-                   ItemType.GachaTicket,
-                   ItemType.BossChallengeTicket,
-                   ItemType.TowerBattleTicket,
-                   ItemType.DungeonRecoveryItem,
-                   ItemType.FriendPoint,
-                   ItemType.EquipmentRarityCrystal,
-                   ItemType.ExchangePlaceItem,
-                   ItemType.EventExchangePlaceItem,
-                   ItemType.EquipmentSetMaterial
-               }; }
-            <MudTable Class="items-table items-material-table" Dense="true" HorizontalScrollbar="true" Virtualize="true"
-                      Items="@((ViewModel.UserSyncData?.UserItemDtoInfo ?? []).Where(d => types.Contains(d.ItemType) && d.ItemCount > 0).Select(d => d.ToUserItemInfo()))">
+            @{
+                var types = new HashSet<ItemType>
+                {
+                    ItemType.CharacterTrainingMaterial,
+                    ItemType.EquipmentReinforcementItem,
+                    ItemType.MatchlessSacredTreasureExpItem,
+                    ItemType.GachaTicket,
+                    ItemType.BossChallengeTicket,
+                    ItemType.TowerBattleTicket,
+                    ItemType.DungeonRecoveryItem,
+                    ItemType.FriendPoint,
+                    ItemType.EquipmentRarityCrystal,
+                    ItemType.ExchangePlaceItem,
+                    ItemType.EventExchangePlaceItem,
+                    ItemType.EquipmentSetMaterial
+                };
+                var materials = (ViewModel.UserSyncData?.UserItemDtoInfo ?? [])
+                    .Where(d => types.Contains(d.ItemType) && d.ItemCount > 0)
+                    .Select(d => d.ToUserItemInfo())
+                    .Where(d => MatchesSearch(d.Name));
+            }
+            <MudTable Class="items-table items-material-table" Dense="true" HorizontalScrollbar="true" Virtualize="true" Striped="true"
+                      Items="@materials">
                 <HeaderContent>
                     <MudTh Class="item-name-column">
                         <MudTableSortLabel SortBy="new Func<UserItemExtensions.UserItemInfo, object>(x => x.Name)">@ResourceStrings.Name</MudTableSortLabel>
@@ -157,19 +183,27 @@
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd Class="item-name-column" DataLabel="@ResourceStrings.Name">@ItemName(IconOf(context.Item), context.Name)</MudTd>
-                    <MudTd Class="item-rarity-column" DataLabel="@Masters.TextResourceTable.Get("[CharacterSortTypeRarity]")">@(context.ItemRarityFlags)</MudTd>
-                    <MudTd Class="item-number-column" DataLabel="@ResourceStrings.ItemLimitCount">@context.MaxItemCount.ToString("N0")</MudTd>
+                    <MudTd Class="item-rarity-column" DataLabel="@Masters.TextResourceTable.Get("[CharacterSortTypeRarity]")">@FormatRarity(context.ItemRarityFlags)</MudTd>
+                    <MudTd Class="@(context.MaxItemCount > 0 ? "item-number-column" : "item-number-column item-limit-empty")" DataLabel="@ResourceStrings.ItemLimitCount">@(context.MaxItemCount > 0 ? context.MaxItemCount.ToString("N0") : "—")</MudTd>
                     <MudTd Class="item-number-column" DataLabel="@Masters.TextResourceTable.Get("[CommonOwnCurrencyLabel]")">@context.Count.ToString("N0")</MudTd>
                 </RowTemplate>
             </MudTable>
         </MudTabPanel>
         <MudTabPanel Text="@Masters.TextResourceTable.Get("[ItemBoxTabSphere]")">
-            @{ var types = new HashSet<ItemType>
-               {
-                   ItemType.Sphere
-               }; }
-            <MudTable Class="items-table items-sphere-table" Dense="true" HorizontalScrollbar="true" Virtualize="true"
-                      Items="@((ViewModel.UserSyncData?.UserItemDtoInfo ?? []).Where(d => types.Contains(d.ItemType) && d.ItemCount > 0).Select(d => d.ToSphereInfo()).Where(d => d.SphereMB != null).OrderByDescending(d => d.SphereMB.RarityFlags).ThenByDescending(d => d.SphereMB.Lv))">
+            @{
+                var types = new HashSet<ItemType>
+                {
+                    ItemType.Sphere
+                };
+                var spheres = (ViewModel.UserSyncData?.UserItemDtoInfo ?? [])
+                    .Where(d => types.Contains(d.ItemType) && d.ItemCount > 0)
+                    .Select(d => d.ToSphereInfo())
+                    .Where(d => d.SphereMB != null && (MatchesSearch(d.Name) || MatchesSearch(GetSphereEffectText(d.SphereMB))))
+                    .OrderByDescending(d => d.SphereMB.RarityFlags)
+                    .ThenByDescending(d => d.SphereMB.Lv);
+            }
+            <MudTable Class="items-table items-sphere-table" Dense="true" HorizontalScrollbar="true" Virtualize="true" Striped="true"
+                      Items="@spheres">
                 <HeaderContent>
                     <MudTh Class="item-name-column">
                         <MudTableSortLabel SortBy="new Func<UserItemExtensions.SphereInfo, object>(x => x.Name)">@ResourceStrings.Name</MudTableSortLabel>
@@ -180,12 +214,8 @@
                     <MudTh Class="item-number-column">
                         <MudTableSortLabel SortBy="new Func<UserItemExtensions.SphereInfo, object>(x => x.SphereMB.Lv)">@Masters.TextResourceTable.Get("[EquipmentSphereSynthesisSphereLv]")</MudTableSortLabel>
                     </MudTh>
-                    @* Type and value share one column per group: two separate value columns were both titled 能力数值. *@
                     <MudTh Class="item-text-column">
-                        <MudTableSortLabel SortBy="new Func<UserItemExtensions.SphereInfo, object>(x => (x.SphereMB.BaseParameterChangeInfo?.BaseParameterType, x.SphereMB.BaseParameterChangeInfo?.Value))">@Masters.TextResourceTable.Get("[CharacterEquipmentBasicEffect]")</MudTableSortLabel>
-                    </MudTh>
-                    <MudTh Class="item-text-column">
-                        <MudTableSortLabel SortBy="new Func<UserItemExtensions.SphereInfo, object>(x => (x.SphereMB.BattleParameterChangeInfo?.BattleParameterType, x.SphereMB.BattleParameterChangeInfo?.Value))">@Masters.TextResourceTable.Get("[CharacterDetailTabBattleParameter]")</MudTableSortLabel>
+                        <MudTableSortLabel SortBy="new Func<UserItemExtensions.SphereInfo, object>(x => GetSphereEffectSortKey(x.SphereMB))">@ResourceStrings.SphereEffect</MudTableSortLabel>
                     </MudTh>
                     <MudTh Class="item-number-column">
                         <MudTableSortLabel SortBy="new Func<UserItemExtensions.SphereInfo, object>(x => x.Count)">@Masters.TextResourceTable.Get("[CommonOwnCurrencyLabel]")</MudTableSortLabel>
@@ -193,21 +223,26 @@
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd Class="item-name-column" DataLabel="@ResourceStrings.Name">@ItemName(AtlasManager.GetSphereIcon(context.SphereMB), context.Name)</MudTd>
-                    <MudTd Class="item-rarity-column" DataLabel="@Masters.TextResourceTable.Get("[CharacterSortTypeRarity]")">@(context.SphereMB.RarityFlags)</MudTd>
+                    <MudTd Class="item-rarity-column" DataLabel="@Masters.TextResourceTable.Get("[CharacterSortTypeRarity]")">@FormatRarity(context.SphereMB.RarityFlags)</MudTd>
                     <MudTd Class="item-number-column" DataLabel="@Masters.TextResourceTable.Get("[EquipmentSphereSynthesisSphereLv]")">@(context.SphereMB.Lv)</MudTd>
-                    <MudTd Class="item-text-column" DataLabel="@Masters.TextResourceTable.Get("[CharacterEquipmentBasicEffect]")">@(context.SphereMB.BaseParameterChangeInfo is { } baseChange ? $"{Masters.TextResourceTable.Get(baseChange.BaseParameterType)} {ParameterUtil.GetBaseParameterValueText(baseChange.ChangeParameterType, baseChange.Value)}" : "")</MudTd>
-                    <MudTd Class="item-text-column" DataLabel="@Masters.TextResourceTable.Get("[CharacterDetailTabBattleParameter]")">@(context.SphereMB.BattleParameterChangeInfo is { } battleChange ? $"{Masters.TextResourceTable.Get(battleChange.BattleParameterType)} {ParameterUtil.GetBattleParameterValueText(battleChange)}" : "")</MudTd>
+                    <MudTd Class="item-text-column" DataLabel="@ResourceStrings.SphereEffect">@GetSphereEffectText(context.SphereMB)</MudTd>
                     <MudTd Class="item-number-column" DataLabel="@Masters.TextResourceTable.Get("[CommonOwnCurrencyLabel]")">@context.Count.ToString("N0")</MudTd>
                 </RowTemplate>
             </MudTable>
         </MudTabPanel>
         <MudTabPanel Text="@Masters.TextResourceTable.Get("[ItemBoxTabSetPiece]")">
-            @{ var types = new HashSet<ItemType>
-               {
-                   ItemType.EquipmentFragment
-               }; }
-            <MudTable Class="items-table items-fragment-table" Dense="true" HorizontalScrollbar="true" Virtualize="true"
-                      Items="@((ViewModel.UserSyncData?.UserItemDtoInfo ?? []).Where(d => types.Contains(d.ItemType) && d.ItemCount > 0).Select(d => d.ToUserItemInfo()))">
+            @{
+                var types = new HashSet<ItemType>
+                {
+                    ItemType.EquipmentFragment
+                };
+                var fragments = (ViewModel.UserSyncData?.UserItemDtoInfo ?? [])
+                    .Where(d => types.Contains(d.ItemType) && d.ItemCount > 0)
+                    .Select(d => d.ToUserItemInfo())
+                    .Where(d => MatchesSearch(d.Name));
+            }
+            <MudTable Class="items-table items-fragment-table" Dense="true" HorizontalScrollbar="true" Virtualize="true" Striped="true"
+                      Items="@fragments">
                 <HeaderContent>
                     <MudTh Class="item-name-column">
                         <MudTableSortLabel SortBy="new Func<UserItemExtensions.UserItemInfo, object>(x => x.Name)">@ResourceStrings.Name</MudTableSortLabel>
@@ -216,16 +251,12 @@
                         <MudTableSortLabel InitialDirection="SortDirection.Descending" SortBy="new Func<UserItemExtensions.UserItemInfo, object>(x => x.ItemRarityFlags)">@Masters.TextResourceTable.Get("[CharacterSortTypeRarity]")</MudTableSortLabel>
                     </MudTh>
                     <MudTh Class="item-number-column">
-                        <MudTableSortLabel SortBy="new Func<UserItemExtensions.UserItemInfo, object>(x => x.MaxItemCount)">@ResourceStrings.ItemLimitCount</MudTableSortLabel>
-                    </MudTh>
-                    <MudTh Class="item-number-column">
                         <MudTableSortLabel SortBy="new Func<UserItemExtensions.UserItemInfo, object>(x => x.Count)">@Masters.TextResourceTable.Get("[CommonOwnCurrencyLabel]")</MudTableSortLabel>
                     </MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd Class="item-name-column" DataLabel="@ResourceStrings.Name">@ItemName(IconOf(context.Item), context.Name)</MudTd>
-                    <MudTd Class="item-rarity-column" DataLabel="@Masters.TextResourceTable.Get("[CharacterSortTypeRarity]")">@(context.ItemRarityFlags)</MudTd>
-                    <MudTd Class="item-number-column" DataLabel="@ResourceStrings.ItemLimitCount">@context.MaxItemCount.ToString("N0")</MudTd>
+                    <MudTd Class="item-rarity-column" DataLabel="@Masters.TextResourceTable.Get("[CharacterSortTypeRarity]")">@FormatRarity(context.ItemRarityFlags)</MudTd>
                     <MudTd Class="item-number-column" DataLabel="@Masters.TextResourceTable.Get("[CommonOwnCurrencyLabel]")">@context.Count.ToString("N0")</MudTd>
                 </RowTemplate>
             </MudTable>
@@ -238,6 +269,8 @@
 @code {
 
     private MementoMoriFuncs ViewModel;
+    private string _searchText = string.Empty;
+    private bool _usableOnly;
 
     protected override async Task AccountChanged()
     {
@@ -248,14 +281,59 @@
         await InvokeAsync(StateHasChanged);
     }
 
+    private bool MatchesSearch(string? text) =>
+        string.IsNullOrWhiteSpace(_searchText) ||
+        (text?.Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase) ?? false);
+
+    private static bool IsUsableConsumable(IUserItem item) => item.ItemType == ItemType.QuestQuickTicket;
+
+    private static string FormatRarity(ItemRarityFlags rarity)
+    {
+        var key = $"[{nameof(ItemRarityFlags)}{rarity}]";
+        var text = Masters.TextResourceTable.Get(key);
+        if (text != key) return text;
+
+        var eqRarity = (EquipmentRarityFlags) rarity;
+        if (Enum.IsDefined(eqRarity))
+        {
+            var eqKey = $"[{nameof(EquipmentRarityFlags)}{eqRarity}]";
+            var eqText = Masters.TextResourceTable.Get(eqKey);
+            if (eqText != eqKey) return eqText;
+        }
+
+        return rarity == ItemRarityFlags.None ? "—" : rarity.ToString();
+    }
+
+    private static string GetSphereEffectText(SphereMB sphereMb)
+    {
+        if (sphereMb.BaseParameterChangeInfo is { } baseChange)
+            return $"{Masters.TextResourceTable.Get(baseChange.BaseParameterType)} {ParameterUtil.GetBaseParameterValueText(baseChange.ChangeParameterType, baseChange.Value)}";
+        if (sphereMb.BattleParameterChangeInfo is { } battleChange)
+            return $"{Masters.TextResourceTable.Get(battleChange.BattleParameterType)} {ParameterUtil.GetBattleParameterValueText(battleChange)}";
+        return "—";
+    }
+
+    private static (string Name, double Value) GetSphereEffectSortKey(SphereMB sphereMb)
+    {
+        if (sphereMb.BaseParameterChangeInfo is { } baseChange)
+            return (Masters.TextResourceTable.Get(baseChange.BaseParameterType), baseChange.Value);
+        if (sphereMb.BattleParameterChangeInfo is { } battleChange)
+            return (Masters.TextResourceTable.Get(battleChange.BattleParameterType), battleChange.Value);
+        return (string.Empty, 0);
+    }
+
     private string? IconOf(IUserItem item) => AtlasManager.GetItemIcon(item.ItemType, item.ItemId);
 
     private static RenderFragment ItemName(string? icon, string name) =>
         @<span class="item-name-value">
-            <span class="item-icon">
-                @if (icon != null)
+            <span class="item-icon @(string.IsNullOrEmpty(icon) ? "is-placeholder" : null)">
+                @if (!string.IsNullOrEmpty(icon))
                 {
                     <img src="@icon" @key="icon" width="32" height="32" loading="lazy" decoding="async" alt="" onerror="this.remove()">
+                }
+                else
+                {
+                    <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Small" Class="item-icon-fallback" />
                 }
             </span>
             <span class="item-name-text">@name</span>

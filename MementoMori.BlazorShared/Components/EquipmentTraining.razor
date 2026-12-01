@@ -16,7 +16,7 @@
                 @foreach (var info in _characterGuids)
                 {
                     <MudSelectItem T="CharacterInfo" Value="info">
-                        @info.Name lv @info.Lv
+                        @info.Name Lv @info.Lv
                     </MudSelectItem>
                 }
             </MudSelect>
@@ -30,7 +30,7 @@
                                 @foreach (var item in Enum.GetValues<BaseParameterType>())
                                 {
                                     <span class="training-equipment-stat">
-                                        <span>@TextResourceTable.Get(item)</span><strong>@e.UserEquipmentDtoInfo.GetAdditionalParameter(item)</strong>
+                                        <span>@TextResourceTable.Get(item)</span><strong>@e.UserEquipmentDtoInfo.GetAdditionalParameter(item).ToString("N0")</strong>
                                     </span>
                                 }
                             </div>
@@ -51,14 +51,17 @@
             @{
                 var characterEquipment = _characterEquipments.FirstOrDefault(d => d.EquipmentGuid == Funcs.TrainingEquipmentGuid);
                 var equipmentMb = EquipmentTable.GetById(characterEquipment?.UserEquipmentDtoInfo.EquipmentId ?? 0);
+                var currentVal = characterEquipment?.UserEquipmentDtoInfo.GetAdditionalParameter(Funcs.EquipmentTrainingTargetType) ?? 0;
+                var targetVal = (long) Math.Round((equipmentMb?.AdditionalParameterTotal ?? 0) * Funcs.EquipmentTrainingTargetPercent);
+                var pct = (int) Math.Round(Funcs.EquipmentTrainingTargetPercent * 100);
             }
             <MudSlider T="double" Min="0d" Max="0.6d" @bind-Value="@Funcs.EquipmentTrainingTargetPercent" Step="0.01">
-                <span class="training-target-value">@(((equipmentMb?.AdditionalParameterTotal ?? 0) * Funcs.EquipmentTrainingTargetPercent).ToString("F0")) (@Funcs.EquipmentTrainingTargetPercent.ToString("P0"))</span>
+                <span class="training-target-value">@string.Format(ResourceStrings.CurrentValueFormat, currentVal.ToString("N0"), targetVal.ToString("N0"), pct)</span>
             </MudSlider>
         </div>
     </div>
     <div class="training-actions">
-        <MudButton Variant="Variant.Filled" Disabled="@(Funcs.IsQuickActionExecuting || string.IsNullOrEmpty(Funcs.TrainingEquipmentGuid))" @onclick="@Funcs.AutoEquipmentTraning">@TextResourceTable.Get("[CommonForgedLabel]")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(Funcs.IsQuickActionExecuting || string.IsNullOrEmpty(Funcs.TrainingEquipmentGuid))" @onclick="@Funcs.AutoEquipmentTraning">@TextResourceTable.Get("[CommonForgedLabel]")</MudButton>
     </div>
 </div>
 
