@@ -19,7 +19,7 @@
     <MudCardContent Class="settings-form">
         <MudSwitch T="bool" Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[GuildTowerEntryTitle]")" @bind-Value="_autoEntry" @bind-Value:after="Save" Color="Color.Primary"></MudSwitch>
         <MudSwitch T="bool" Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[GuildTowerChallengeButton]")" @bind-Value="_autoChallenge" @bind-Value:after="Save" Color="Color.Primary"></MudSwitch>
-        <MudNumericField InputMode="InputMode.numeric" T="int?" @bind-Value="_autoChallengeRetryCount" @bind-Value:after="Save" Min="0" DebounceInterval="500" Label="@ResourceStrings.Auto_challenge_retry_count" Variant="Variant.Outlined" Margin="Margin.Dense"></MudNumericField>
+        <MudNumericField InputMode="InputMode.numeric" T="int?" Disabled="@(!_autoChallenge)" @bind-Value="_autoChallengeRetryCount" @bind-Value:after="Save" Min="0" DebounceInterval="500" Label="@ResourceStrings.Auto_challenge_retry_count" Variant="Variant.Outlined" Margin="Margin.Dense"></MudNumericField>
         <MudSwitch T="bool" Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[GuildTowerJobReinforceLabel]")" @bind-Value="_autoReinforcement" @bind-Value:after="Save" Color="Color.Primary"></MudSwitch>
         <MudSwitch T="bool" Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[GuildTowerStageRewardLabel]")" @bind-Value="_autoReceiveReward" @bind-Value:after="Save" Color="Color.Primary"></MudSwitch>
     </MudCardContent>

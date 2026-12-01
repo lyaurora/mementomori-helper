@@ -5,6 +5,7 @@
 @using MementoMori.Ortega.Share
 @using MementoMori.Ortega.Share.Enums
 @using MementoMori.Ortega.Share.Extensions
+@using MementoMori.Ortega.Share.Master.Data
 @using Microsoft.AspNetCore.Components.Forms
 @inherits MementoMori.BlazorShared.Models.AccountComponent
 <MudCard>
@@ -39,7 +40,7 @@
             </MudListSubheader>
             @foreach (var filter in pvpOption.CharacterFilters)
             {
-                var characterName = Masters.CharacterTable.GetById(filter.CharacterId).GetCombinedName();
+                var characterName = Masters.CharacterTable.GetById(filter.CharacterId)?.GetCombinedName() ?? $"#{filter.CharacterId}";
                 var battleParameterName = Masters.TextResourceTable.Get(filter.BattleParameterType);
                 var desc = filter.FilterStrategy switch
                 {
@@ -49,8 +50,8 @@
                 <MudListItem Dense="true" T="CharacterFilter" Class="setting-filter-item">
                     <MudStack Row="true" Spacing="1" Class="setting-filter-row align-content-center align-center">
                         <MudText Inline="true" Class="setting-filter-description">@desc</MudText>
-                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Settings" aria-label="@ResourceStrings.Settings" OnClick="() => OpenSetting(filter)"></MudIconButton>
-                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" aria-label="@Masters.TextResourceTable.Get("[MyPagePresentDetailDeleteButton]")" OnClick="() => DeleteFilter(filter)"></MudIconButton>
+                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Settings" title="@ResourceStrings.Edit" aria-label="@ResourceStrings.Edit" OnClick="() => OpenSetting(filter)"></MudIconButton>
+                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" title="@ResourceStrings.Delete" aria-label="@ResourceStrings.Delete" OnClick="() => DeleteFilter(filter)"></MudIconButton>
                     </MudStack>
                 </MudListItem>
             }
@@ -64,20 +65,31 @@
     </TitleContent>
     <DialogContent>
         <MudPaper Elevation="0" Class="setting-dialog-fields">
-            <MudSelect Label="@ResourceStrings.Filtering_strategy" @bind-Value="settingFilter.FilterStrategy" Variant="Variant.Outlined" Margin="Margin.Dense">
+            <MudSelect Label="@ResourceStrings.Filtering_strategy" @bind-Value="settingFilter.FilterStrategy" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense">
                 <MudSelectItem Value="CharacterFilterStrategy.Character">@ResourceStrings.Exclude_character</MudSelectItem>
                 <MudSelectItem Value="CharacterFilterStrategy.PropertyMoreThanSelf">@ResourceStrings.Exclude_enemy_character_with_higher_stats_in_the_same_attribute_as_ours</MudSelectItem>
             </MudSelect>
-            <MudSelect Label="@Masters.TextResourceTable.Get("[CommonFooterCharacterButtonLabel]")" @bind-Value="settingFilter.CharacterId" Strict="true" Placeholder="@ResourceStrings.NotSelected" FullWidth="true" Variant="Variant.Outlined" Margin="Margin.Dense">
-                <MudSelectItem T="long" Value="0L" Disabled="true">@ResourceStrings.NotSelected</MudSelectItem>
-                @foreach (var character in Masters.CharacterTable.GetArray())
-                {
-                    <MudSelectItem Value="@character.Id">@character.GetCombinedName()</MudSelectItem>
-                }
-            </MudSelect>
+            <MudAutocomplete T="CharacterMB"
+                             @key="_filterDialogVersion"
+                             Label="@Masters.TextResourceTable.Get("[CommonFooterCharacterButtonLabel]")"
+                             Value="_selectedCharacter"
+                             ValueChanged="OnCharacterSelected"
+                             SearchFunc="SearchCharacters"
+                             ToStringFunc="@(c => c?.GetCombinedName() ?? "")"
+                             Placeholder="@ResourceStrings.SearchPlaceholder"
+                             HelperText="@(_selectedCharacter == null ? ResourceStrings.SelectCharacterFirst : null)"
+                             Clearable="true"
+                             ResetValueOnEmptyText="true"
+                             CoerceText="true"
+                             Strict="false"
+                             MaxItems="null"
+                             Dense="true"
+                             FullWidth="true"
+                             Variant="Variant.Outlined"
+                             Margin="Margin.Dense" />
             @if (settingFilter.FilterStrategy == CharacterFilterStrategy.PropertyMoreThanSelf)
             {
-                <MudSelect Label="@Masters.TextResourceTable.Get("[CharacterDetailTabBattleParameter]")" @bind-Value="settingFilter.BattleParameterType" Variant="Variant.Outlined" Margin="Margin.Dense">
+                <MudSelect Label="@Masters.TextResourceTable.Get("[CharacterDetailTabBattleParameter]")" @bind-Value="settingFilter.BattleParameterType" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense">
                     @foreach (var battleParameterType in Enum.GetValues(typeof(BattleParameterType)).Cast<BattleParameterType>())
                     {
                         <MudSelectItem Value="@battleParameterType">@Masters.TextResourceTable.Get(battleParameterType)</MudSelectItem>
@@ -88,7 +100,7 @@
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="() => settingDialogOpen = false">@Masters.TextResourceTable.Get("[CommonCancelLabel]")</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => ConfirmFilter()">@Masters.TextResourceTable.Get("[CommonDecisionLabel]")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_selectedCharacter == null)" OnClick="() => ConfirmFilter()">@Masters.TextResourceTable.Get("[CommonDecisionLabel]")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -106,6 +118,8 @@
 
     CharacterFilter settingFilter; // the dialog edits a copy, so closing it without confirming changes nothing
     CharacterFilter? editingFilter; // the stored filter being edited; null when adding
+    CharacterMB? _selectedCharacter;
+    int _filterDialogVersion;
     bool settingDialogOpen;
 
     // The typed text stays as typed (a trailing comma isn't stripped mid-typing); only the parsed IDs are saved.
@@ -151,6 +165,8 @@
     {
         editingFilter = null;
         settingFilter = new CharacterFilter();
+        _selectedCharacter = null;
+        _filterDialogVersion++;
         settingDialogOpen = true;
     }
 
@@ -158,7 +174,28 @@
     {
         editingFilter = filter;
         settingFilter = Clone(filter);
+        _selectedCharacter = settingFilter.CharacterId > 0 ? Masters.CharacterTable.GetById(settingFilter.CharacterId) : null;
+        _filterDialogVersion++;
         settingDialogOpen = true;
+    }
+
+    private void OnCharacterSelected(CharacterMB? character)
+    {
+        _selectedCharacter = character;
+        settingFilter.CharacterId = character?.Id ?? 0;
+    }
+
+    private Task<IEnumerable<CharacterMB>> SearchCharacters(string? value, CancellationToken token)
+    {
+        var characters = Masters.CharacterTable.GetArray();
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return Task.FromResult<IEnumerable<CharacterMB>>(characters);
+        }
+
+        var query = value.Trim();
+        return Task.FromResult(characters.Where(c =>
+            c.GetCombinedName().Contains(query, StringComparison.OrdinalIgnoreCase)));
     }
 
     private void DeleteFilter(CharacterFilter filter)

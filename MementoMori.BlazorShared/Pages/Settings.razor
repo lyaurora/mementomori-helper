@@ -30,10 +30,10 @@
             <div style="order:8"><LocalRaidSettings @key="NetworkManager.PlayerId"/></div>
             <div style="order:13"><FriendManageSettings @key="NetworkManager.PlayerId"/></div>
         }
-        <div style="order:10"><ItemsSetting/></div>
     </div>
     <div class="col">
         <div style="order:2"><AutoJobSwitch UserId="AccountSelection.CurrentUserId" OnJobsChanged="RefreshJobs"/></div>
+        <div style="order:10"><ItemsSetting/></div>
         @if (PlayerReady)
         {
             <div style="order:11"><PvpSettings LeagueType="0" @key="NetworkManager.PlayerId"/></div>
@@ -44,11 +44,11 @@
             <MudCard>
                 <MudCardHeader>
                     <CardHeaderContent>
-                        <MudText Class="panel-title"><MudIcon Class="panel-title-icon" Icon="@Icons.Material.Outlined.Tune" aria-hidden="true" /><span>@ResourceStrings.Others <span class="panel-scope">@ResourceStrings.AllAccounts</span></span><SettingSaved @ref="_saved"/></MudText>
+                        <MudText Class="panel-title"><MudIcon Class="panel-title-icon" Icon="@Icons.Material.Filled.SettingsApplications" aria-hidden="true" /><span>@ResourceStrings.Others <span class="panel-scope">@ResourceStrings.AllAccounts</span></span><SettingSaved @ref="_saved"/></MudText>
                     </CardHeaderContent>
                 </MudCardHeader>
                 <MudCardContent Class="settings-form">
-                    <MudNumericField InputMode="InputMode.numeric" T="int?" Label="@ResourceStrings.AutoRequestDelay" @bind-Value="AutoRequestDelay" Min="0" DebounceInterval="500" Variant="Variant.Outlined" Margin="Margin.Dense"></MudNumericField>
+                    <MudNumericField InputMode="InputMode.numeric" T="int?" Label="@($"{ResourceStrings.AutoRequestDelay} ({ResourceStrings.AutoRequestDelayUnit})")" @bind-Value="AutoRequestDelay" Min="0" DebounceInterval="500" Variant="Variant.Outlined" Margin="Margin.Dense"></MudNumericField>
                     <MudTextField T="string" @bind-Value="AssetsUrl" Label="@ResourceStrings.ResourceManager.GetString("ResourceServer")" Validation="@(new Func<string, string?>(ValidateHttpUrl))" Variant="Variant.Outlined" Margin="Margin.Dense" />
                     <MudTextField T="string" @bind-Value="BattleLogViewerUrl" Label="@ResourceStrings.ResourceManager.GetString("BattleLogViewer")" Validation="@(new Func<string, string?>(ValidateHttpUrl))" Variant="Variant.Outlined" Margin="Margin.Dense" />
                 </MudCardContent>
@@ -56,14 +56,21 @@
         </div>
     </div>
     <div class="col">
-        <div style="order:3"><AutoJobCron OnJobsChanged="RefreshJobs"/></div>
-        @if (PlayerReady)
-        {
-            <div style="order:5"><GachaSettings @key="NetworkManager.PlayerId"/></div>
-            <div style="order:6"><BountyQuest @key="NetworkManager.PlayerId"/></div>
-            <div style="order:15"><BookSortSettings @key="NetworkManager.PlayerId"/></div>
-        }
-        <div style="order:9"><ShopSettings/></div>
+        <div class="col-sub">
+            <div style="order:3"><AutoJobCron OnJobsChanged="RefreshJobs"/></div>
+            @if (PlayerReady)
+            {
+                <div style="order:5"><GachaSettings @key="NetworkManager.PlayerId"/></div>
+                <div style="order:6"><BountyQuest @key="NetworkManager.PlayerId"/></div>
+            }
+        </div>
+        <div class="col-sub">
+            <div style="order:9"><ShopSettings/></div>
+            @if (PlayerReady)
+            {
+                <div style="order:15"><BookSortSettings @key="NetworkManager.PlayerId"/></div>
+            }
+        </div>
     </div>
 </div>
 

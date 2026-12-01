@@ -40,8 +40,8 @@
                         <MudSpacer/>
                         <MudIconButton title="@ResourceStrings.Login" aria-label="@ResourceStrings.Login" Icon="@Icons.Material.Filled.Login" Disabled="_accountDoingAction" OnClick="() => LoginAccount(accountInfo.UserId)" Size="Size.Small"></MudIconButton>
                         <MudIconButton title="@ResourceStrings.Exit" aria-label="@ResourceStrings.Exit" Icon="@Icons.Material.Filled.Logout" Disabled="_accountDoingAction" OnClick="() => LogoutAccount(accountInfo.UserId)" Size="Size.Small"></MudIconButton>
-                        <MudIconButton aria-label="@ResourceStrings.Settings" Icon="@Icons.Material.Filled.Settings" Disabled="_accountDoingAction" OnClick="() => ShowAccountSetting(accountInfo.UserId)" Size="Size.Small"></MudIconButton>
-                        <MudIconButton aria-label="@Tr("[MyPagePresentDetailDeleteButton]")" Class="account-delete" Icon="@Icons.Material.Outlined.Delete" Disabled="_accountDoingAction" OnClick="() => DeleteAccount(accountInfo.UserId)" Size="Size.Small"></MudIconButton>
+                        <MudIconButton title="@ResourceStrings.Edit" aria-label="@ResourceStrings.Edit" Icon="@Icons.Material.Filled.Settings" Disabled="_accountDoingAction" OnClick="() => ShowAccountSetting(accountInfo.UserId)" Size="Size.Small"></MudIconButton>
+                        <MudIconButton title="@ResourceStrings.Delete" aria-label="@ResourceStrings.Delete" Class="account-delete" Icon="@Icons.Material.Outlined.Delete" Disabled="_accountDoingAction" OnClick="() => DeleteAccount(accountInfo.UserId)" Size="Size.Small"></MudIconButton>
                     </MudStack>
                 </MudListItem>
             }
@@ -54,10 +54,21 @@
     </TitleContent>
     <DialogContent>
         <div class="settings-form">
-        <MudTextField Label="@ResourceStrings.Name" @bind-Value="_addAccountName" Variant="Variant.Outlined" Margin="Margin.Dense"></MudTextField>
-        <MudNumericField InputMode="InputMode.numeric" Label="@ResourceStrings.Account" @bind-Value="_addAccountUserId" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense"></MudNumericField>
-        <MudTextField Label="@ResourceStrings.Password" InputType="InputType.Password" @bind-Value="_addAccountPassword" Variant="Variant.Outlined" Margin="Margin.Dense"></MudTextField>
-        <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@ResourceStrings.AutoLogin" @bind-Value="_addAccountAutoLogin" Color="Color.Primary"></MudSwitch>
+            @if (!string.IsNullOrEmpty(_addValidationError))
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_addValidationError</MudAlert>
+            }
+            <MudTextField T="string" Label="@ResourceStrings.Name" @bind-Value="_addAccountName" @bind-Value:after="ClearAddValidationError" Variant="Variant.Outlined" Margin="Margin.Dense"></MudTextField>
+            <MudNumericField T="long?" InputMode="InputMode.numeric" Label="@ResourceStrings.Account" @bind-Value="_addAccountUserId" @bind-Value:after="ClearAddValidationError" Min="1L" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense"></MudNumericField>
+            <MudTextField T="string" Label="@ResourceStrings.Password"
+                          InputType="@(_showAddPassword ? InputType.Text : InputType.Password)"
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@(_showAddPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                          AdornmentAriaLabel="@ResourceStrings.Password"
+                          OnAdornmentClick="() => _showAddPassword = !_showAddPassword"
+                          @bind-Value="_addAccountPassword" @bind-Value:after="ClearAddValidationError"
+                          Variant="Variant.Outlined" Margin="Margin.Dense"></MudTextField>
+            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@ResourceStrings.AutoLogin" @bind-Value="_addAccountAutoLogin" Color="Color.Primary"></MudSwitch>
         </div>
     </DialogContent>
     <DialogActions>
@@ -72,10 +83,21 @@
     </TitleContent>
     <DialogContent>
         <div class="settings-form">
-        <MudTextField Label="@ResourceStrings.Name" @bind-Value="_settingAccountName" Variant="Variant.Outlined" Margin="Margin.Dense"></MudTextField>
-        <MudNumericField InputMode="InputMode.numeric" Disabled="true" Label="@ResourceStrings.Account" @bind-Value="_settingAccountUserId" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense"></MudNumericField>
-        <MudTextField Label="ClientKey" InputType="InputType.Password" @bind-Value="_settingAccountClientKey" Variant="Variant.Outlined" Margin="Margin.Dense"></MudTextField>
-        <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@ResourceStrings.AutoLogin" @bind-Value="_settingAccountAutoLogin" Color="Color.Primary"></MudSwitch>
+            @if (!string.IsNullOrEmpty(_settingValidationError))
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_settingValidationError</MudAlert>
+            }
+            <MudTextField T="string" Label="@ResourceStrings.Name" @bind-Value="_settingAccountName" @bind-Value:after="ClearSettingValidationError" Variant="Variant.Outlined" Margin="Margin.Dense"></MudTextField>
+            <MudNumericField T="long" InputMode="InputMode.numeric" Disabled="true" Label="@ResourceStrings.Account" @bind-Value="_settingAccountUserId" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense"></MudNumericField>
+            <MudTextField T="string" Label="ClientKey"
+                          InputType="@(_showSettingClientKey ? InputType.Text : InputType.Password)"
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@(_showSettingClientKey ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                          AdornmentAriaLabel="ClientKey"
+                          OnAdornmentClick="() => _showSettingClientKey = !_showSettingClientKey"
+                          @bind-Value="_settingAccountClientKey" @bind-Value:after="ClearSettingValidationError"
+                          Variant="Variant.Outlined" Margin="Margin.Dense"></MudTextField>
+            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@ResourceStrings.AutoLogin" @bind-Value="_settingAccountAutoLogin" Color="Color.Primary"></MudSwitch>
         </div>
     </DialogContent>
     <DialogActions>
@@ -92,17 +114,21 @@
     bool _accountDoingAction;
 
     bool _addAccountDialog;
-    string _addAccountName;
-    long _addAccountUserId;
-    string _addAccountPassword;
+    string _addAccountName = string.Empty;
+    long? _addAccountUserId;
+    string _addAccountPassword = string.Empty;
     bool _addAccountAutoLogin;
+    bool _showAddPassword;
+    string? _addValidationError;
 
 
     bool _settingAccountDialog;
-    string _settingAccountName;
+    string _settingAccountName = string.Empty;
     long _settingAccountUserId;
-    string _settingAccountClientKey;
+    string _settingAccountClientKey = string.Empty;
     bool _settingAccountAutoLogin;
+    bool _showSettingClientKey;
+    string? _settingValidationError;
 
     protected override void OnInitialized()
     {
@@ -121,28 +147,40 @@
         return Task.CompletedTask;
     }
 
+    private void ClearAddValidationError() => _addValidationError = null;
+    private void ClearSettingValidationError() => _settingValidationError = null;
+
     private void AddAccountClick()
     {
+        _addAccountName = string.Empty;
+        _addAccountUserId = null;
+        _addAccountPassword = string.Empty;
+        _addAccountAutoLogin = false;
+        _showAddPassword = false;
+        _addValidationError = null;
         _addAccountDialog = true;
     }
 
     private async Task AddAccountConfirmClick()
     {
         if (string.IsNullOrWhiteSpace(_addAccountName)
-            || _addAccountUserId <= 0
+            || _addAccountUserId is not { } userId || userId <= 0
             || string.IsNullOrWhiteSpace(_addAccountPassword))
         {
+            _addValidationError = ResourceStrings.AccountRequiredFieldsError;
             return;
         }
 
-        if (AccountManager.GetAccountInfo(_addAccountUserId) != null)
+        _addValidationError = null;
+
+        if (AccountManager.GetAccountInfo(userId) != null)
         {
             await DialogService.ShowMessageBoxAsync(ResourceStrings.Failed_to_retrieve_account_information, ResourceStrings.AccountAlreadyExists, Tr("[CommonOkLabel]"));
             return;
         }
 
-        var existedBefore = AccountManager.Contains(_addAccountUserId);
-        var account = AccountManager.Get(_addAccountUserId);
+        var existedBefore = AccountManager.Contains(userId);
+        var account = AccountManager.Get(userId);
         if (account.Funcs.LoginOk)
         {
             return;
@@ -157,14 +195,14 @@
                 throw new Exception("ClientKey is null");
             }
 
-            AccountManager.AddAccountInfo(_addAccountUserId, clientKey, _addAccountName, _addAccountAutoLogin);
+            AccountManager.AddAccountInfo(userId, clientKey, _addAccountName, _addAccountAutoLogin);
             _addAccountDialog = false;
             _accounts = authOption.Value.Accounts.ToList();
             StateHasChanged();
         }
         catch (Exception e)
         {
-            if (!existedBefore) AccountManager.DiscardTransientAccount(_addAccountUserId);
+            if (!existedBefore) AccountManager.DiscardTransientAccount(userId);
             await DialogService.ShowMessageBoxAsync(ResourceStrings.Failed_to_retrieve_account_information, e.Message, Tr("[CommonOkLabel]"));
         }
         finally
@@ -209,6 +247,8 @@
         _settingAccountName = account.Name;
         _settingAccountAutoLogin = account.AutoLogin;
         _settingAccountClientKey = account.ClientKey;
+        _showSettingClientKey = false;
+        _settingValidationError = null;
         _settingAccountDialog = true;
     }
 
@@ -233,6 +273,14 @@
     // Still an explicit confirm (it holds the ClientKey); feedback is the same check as the autosaved cards.
     private void SaveAccountSetting()
     {
+        if (string.IsNullOrWhiteSpace(_settingAccountName)
+            || string.IsNullOrWhiteSpace(_settingAccountClientKey))
+        {
+            _settingValidationError = ResourceStrings.AccountRequiredFieldsError;
+            return;
+        }
+        _settingValidationError = null;
+
         if (!_saved.Run(() =>
             {
                 authOption.Update(opt =>

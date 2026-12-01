@@ -1,14 +1,54 @@
+/* Keep Col 3 sub-columns transparent in 3-col desktop & 1-col mobile so flex order:1..16 works uninterrupted;
+   in 2-col mid-screen (700-1099.98px), each sub-column stacks its cards tightly with zero grid-row gaps. */
+.settings-cols > .col > .col-sub { display: contents; }
+@container app-main (max-width: 1099.98px) and (min-width: 700px) {
+    .settings-cols > .col > .col-sub { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+}
+@container app-main (max-width: 699.98px) {
+    .settings-cols > .col > .col-sub { display: contents; }
+}
+
 /* Item icons in the auto-buy rows (Shop, Dungeon) and inside the LocalRaid inline weight pills. */
 .settings-cols ::deep .setting-item-art { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 3px; border-radius: 9px; background: var(--mud-palette-background-gray); }
 .settings-cols ::deep .setting-item-art img { width: 100%; height: 100%; object-fit: contain; }
+/* Single-column compact rows so item names never truncate to 1 char or leave an orphan 5th cell. */
+.settings-cols ::deep .setting-weight-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .4rem;
+}
+/* LocalRaid paired numeric fields: keep input boxes horizontally aligned even when labels wrap differently or only one field has helper text. */
+.settings-cols ::deep .setting-pair-grid {
+    row-gap: 0;
+    column-gap: .65rem;
+    align-items: stretch;
+}
+.settings-cols ::deep .setting-pair-grid > .mud-input-control {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    margin: 0 0 .55rem;
+}
+.settings-cols ::deep .setting-pair-grid > .mud-input-control:nth-last-child(-n+2) {
+    margin-bottom: 0;
+}
+.settings-cols ::deep .setting-pair-grid > .mud-input-control > .mud-input-control-input-container {
+    grid-row: 1;
+    align-self: end;
+    min-width: 0;
+}
+.settings-cols ::deep .setting-pair-grid > .mud-input-control > .mud-input-control-helper-container {
+    grid-row: 2;
+    align-self: start;
+    min-width: 0;
+}
 .settings-cols ::deep .setting-weight-pill {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: .35rem;
+    gap: .5rem;
     min-width: 0;
     height: 36px;
-    padding: 0 .5rem 0 .4rem;
+    padding: 0 .6rem 0 .45rem;
     border: 1px solid var(--mud-palette-lines-inputs);
     border-radius: 10px;
     background: var(--mud-palette-surface);
@@ -93,10 +133,10 @@
 .settings-cols ::deep .mud-card-header { padding: 15px 18px 0; flex-wrap: nowrap; }
 .settings-cols ::deep .mud-card-content { padding: 12px 18px 16px; }
 .settings-cols ::deep .mud-card-content.pa-0 { padding: 0; }
-.settings-cols ::deep .settings-form .mud-input.mud-input-outlined { border-radius: 10px; min-height: 36px; }
-.settings-cols ::deep .settings-form .mud-input-outlined .mud-input-outlined-border { border-radius: 10px; }
-.settings-cols ::deep .settings-form input.mud-input-root-outlined.mud-input-root-margin-dense,
-.settings-cols ::deep .settings-form div.mud-input-slot.mud-input-root-outlined.mud-input-root-margin-dense {
+.settings-cols ::deep :is(.settings-form, .cron-body) .mud-input.mud-input-outlined { border-radius: 10px; min-height: 36px; }
+.settings-cols ::deep :is(.settings-form, .cron-body) .mud-input-outlined .mud-input-outlined-border { border-radius: 10px; }
+.settings-cols ::deep :is(.settings-form, .cron-body) input.mud-input-root-outlined.mud-input-root-margin-dense,
+.settings-cols ::deep :is(.settings-form, .cron-body) div.mud-input-slot.mud-input-root-outlined.mud-input-root-margin-dense {
     padding-top: 7px;
     padding-bottom: 7px;
     font-size: .875rem;
@@ -104,7 +144,47 @@
     height: auto;
     min-height: 0;
 }
+.settings-cols ::deep .cron-body .mud-input-helper-text { padding: .15rem 0 0; font-size: .72rem; line-height: 1.4; }
+.settings-cols ::deep .cron-body .mud-input-control-helper-container { padding-inline: 0 !important; }
 .settings-cols ::deep .pause-row { padding: 8px 0 4px; gap: 6px; }
+.settings-cols ::deep .settings-override-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: .4rem 0 .5rem;
+    padding: 8px 10px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 10px;
+    background: var(--mud-palette-background-gray);
+    color: var(--mud-palette-text-secondary);
+    font-size: .78125rem;
+    line-height: 1.45;
+}
+.settings-cols ::deep .settings-override-banner .mud-icon-root {
+    flex: none;
+    margin-top: 1px;
+    color: var(--app-text-3);
+    font-size: 1rem;
+}
+.settings-cols ::deep .settings-switches-body { transition: opacity .15s ease; }
+.settings-cols ::deep .settings-switches-body.is-overridden { opacity: .55; }
+.settings-cols ::deep .setting-empty-hint { font-size: .8125rem; line-height: 1.5; color: var(--mud-palette-text-secondary); }
+.settings-cols ::deep .shop-settings-hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+    font-size: .78125rem;
+    line-height: 1.45;
+    color: var(--mud-palette-text-secondary);
+}
+.settings-cols ::deep .shop-settings-link {
+    flex: none;
+    margin-inline-start: auto;
+    padding-inline: 8px;
+    font-size: .78125rem;
+}
 
 /* Polish: account rows sat flush under the header with no bottom breathing room. */
 .settings-cols ::deep .account-row { min-height: 40px; }
@@ -160,9 +240,9 @@
     .settings-cols ::deep .mud-card:has(.account-row) .mud-list-item { padding-inline: 14px; }
     .settings-cols ::deep .booksort-tier-row { grid-template-columns: 5.3rem minmax(0, 1fr); gap: .45rem; }
     .settings-cols ::deep .booksort-tier-label { font-size: .76rem; }
-    .settings-cols ::deep .setting-weight-pill { padding: 0 .45rem 0 .35rem; gap: .25rem; }
-    .settings-cols ::deep .setting-weight-name { font-size: .76rem; }
-    .settings-cols ::deep .setting-weight-input { width: 2.5rem; font-size: .825rem; }
+    .settings-cols ::deep .setting-weight-pill { padding: 0 .5rem 0 .4rem; gap: .4rem; }
+    .settings-cols ::deep .setting-weight-name { font-size: .78rem; }
+    .settings-cols ::deep .setting-weight-input { width: 3.1rem; font-size: .85rem; }
 }
 /* Job error: secondary-text size, error colour, 2 lines max; full text in the tooltip. */
 .settings-cols ::deep .job-run-error-tip { display: block; }
@@ -173,4 +253,7 @@
     /* Job name on its own line, summary and next run below, so names stop breaking one character early. */
     .settings-cols ::deep .cron-row-head { grid-template-areas: "name name icon" "sum next icon"; grid-template-columns: auto minmax(0, 1fr) 20px; }
     .settings-cols ::deep .cron-row-sum { justify-self: start; }
+}
+@media (max-width: 319.98px) {
+    .settings-cols ::deep .setting-pair-grid > .mud-input-control:nth-last-child(2) { margin-bottom: .55rem; }
 }

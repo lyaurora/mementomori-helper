@@ -54,7 +54,7 @@
         new(ResourceStrings.ShopAutoBuyItems, () => AutoJob__AutoBuyShopItemJobCron, v => AutoJob__AutoBuyShopItemJobCron = v, defaultValue.AutoBuyShopItemJobCron),
         new(Masters.TextResourceTable.Get("[CommonHeaderLocalRaidLabel]"), () => AutoJob__AutoLocalRaidJobCron, v => AutoJob__AutoLocalRaidJobCron = v, defaultValue.AutoLocalRaidJobCron),
         new(Tr("[GachaRelicChangeTitle]"), () => AutoJob__AutoChangeGachaRelicJobCron, v => AutoJob__AutoChangeGachaRelicJobCron = v, defaultValue.AutoChangeGachaRelicJobCron),
-        new(ResourceStrings.Auto_draw_10_times__up_to_3_draws_, () => AutoJob__AutoDrawGachaRelicJobCron, v => AutoJob__AutoDrawGachaRelicJobCron = v, defaultValue.AutoDrawGachaRelicJobCron),
+        new(ResourceStrings.RelicAutoDrawLabel, () => AutoJob__AutoDrawGachaRelicJobCron, v => AutoJob__AutoDrawGachaRelicJobCron = v, defaultValue.AutoDrawGachaRelicJobCron),
     ];
 
     // Stays open while editing: daily hours / weekdays are multi-select, so collapsing after each valid change would fight the user.

@@ -44,21 +44,37 @@
                 </div>
             }
             <MudDivider Class="settings-toggle-divider" />
-            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@ResourceStrings.ReinforceEquipmentOnce" @bind-Value="AutoJob__AutoReinforcementEquipmentOneTime" Color="Color.Primary"></MudSwitch>
-            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[CommonHeaderLocalPvpLabel]")" @bind-Value="AutoJob__AutoPvp" Color="Color.Primary"></MudSwitch>
-            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[CommonHeaderGlobalPvpLabel]")" @bind-Value="AutoJob__AutoLegendLeague" Color="Color.Primary"></MudSwitch>
-            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[CommonHeaderDungeonBattleLabel]")" @bind-Value="AutoJob__AutoDungeonBattle" Color="Color.Primary"></MudSwitch>
-            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@ResourceStrings.UseNormalItems" @bind-Value="AutoJob__AutoUseItems" Color="Color.Primary"></MudSwitch>
-            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@string.Format(ResourceStrings.FreeGachaFormat, Tr("[CommonFooterGachaButtonLabel]"))" @bind-Value="AutoJob__AutoFreeGacha" Color="Color.Primary"></MudSwitch>
-            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[CharacterMenuTabCharacterRankUp]")" @bind-Value="AutoJob__AutoRankUpCharacter" Color="Color.Primary"></MudSwitch>
-            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[CommonHeaderGuildRaidLabel]")" @bind-Value="AutoJob__AutoGuildRaid" Color="Color.Primary"></MudSwitch>
-            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[GuildRaidReleaseConfirmTitle]")" @bind-Value="AutoJob__AutoOpenGuildRaid" Color="Color.Primary"></MudSwitch>
-            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[CharacterDetailMemory]")" @bind-Value="AutoJob__AutoReadMemories" Color="Color.Primary"></MudSwitch>
-            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@ResourceStrings.AutoBookSort" @bind-Value="AutoJob__AutoBookSort" Color="Color.Primary"></MudSwitch>
-            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[CommonHeaderLocalRaidLabel]")" @bind-Value="AutoJob__AutoLocalRaid" Color="Color.Primary"></MudSwitch>
-            @* <MudSwitch Label="@ResourceStrings.Deploy_defense" @bind-Value="AutoJob__AutoDeployGuildDefense" Color="Color.Primary"></MudSwitch> *@
-            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[GachaRelicChangeTitle]")" @bind-Value="AutoJob__AutoChangeGachaRelic" Color="Color.Primary"></MudSwitch>
-            <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@ResourceStrings.Auto_draw_10_times__up_to_3_draws_" @bind-Value="AutoJob__AutoDrawGachaRelic" Color="Color.Primary"></MudSwitch>
+            @if (AutoJob__DisableAll)
+            {
+                <div class="settings-override-banner" role="status">
+                    <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" aria-hidden="true" />
+                    <span>@ResourceStrings.AllJobsDisabledHint</span>
+                </div>
+            }
+            <div class="settings-switches-body @(AutoJob__DisableAll ? "is-overridden" : null)">
+                <div class="settings-group-label">@ResourceStrings.GroupDailyAndFreebies</div>
+                <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[CharacterDetailMemory]")" @bind-Value="AutoJob__AutoReadMemories" Color="Color.Primary"></MudSwitch>
+                <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@ResourceStrings.AutoBookSort" @bind-Value="AutoJob__AutoBookSort" Color="Color.Primary"></MudSwitch>
+
+                <div class="settings-group-label">@ResourceStrings.GroupBattlesAndGuild</div>
+                <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[CommonHeaderLocalPvpLabel]")" @bind-Value="AutoJob__AutoPvp" Color="Color.Primary"></MudSwitch>
+                <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[CommonHeaderGlobalPvpLabel]")" @bind-Value="AutoJob__AutoLegendLeague" Color="Color.Primary"></MudSwitch>
+                <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[CommonHeaderDungeonBattleLabel]")" @bind-Value="AutoJob__AutoDungeonBattle" Color="Color.Primary"></MudSwitch>
+                <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[CommonHeaderLocalRaidLabel]")" @bind-Value="AutoJob__AutoLocalRaid" Color="Color.Primary"></MudSwitch>
+                <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[CommonHeaderGuildRaidLabel]")" @bind-Value="AutoJob__AutoGuildRaid" Color="Color.Primary"></MudSwitch>
+                <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[GuildRaidReleaseConfirmTitle]")" @bind-Value="AutoJob__AutoOpenGuildRaid" Color="Color.Primary"></MudSwitch>
+                @* <MudSwitch Label="@ResourceStrings.Deploy_defense" @bind-Value="AutoJob__AutoDeployGuildDefense" Color="Color.Primary"></MudSwitch> *@
+
+                <div class="settings-group-label">@ResourceStrings.GroupGrowthAndItems</div>
+                <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@ResourceStrings.ReinforceEquipmentOnce" @bind-Value="AutoJob__AutoReinforcementEquipmentOneTime" Color="Color.Primary"></MudSwitch>
+                <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[CharacterMenuTabCharacterRankUp]")" @bind-Value="AutoJob__AutoRankUpCharacter" Color="Color.Primary"></MudSwitch>
+                <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@ResourceStrings.UseNormalItems" @bind-Value="AutoJob__AutoUseItems" Color="Color.Primary"></MudSwitch>
+
+                <div class="settings-group-label">@ResourceStrings.GroupGachaAndRelic</div>
+                <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@string.Format(ResourceStrings.FreeGachaFormat, Tr("[CommonFooterGachaButtonLabel]"))" @bind-Value="AutoJob__AutoFreeGacha" Color="Color.Primary"></MudSwitch>
+                <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@Tr("[GachaRelicChangeTitle]")" @bind-Value="AutoJob__AutoChangeGachaRelic" Color="Color.Primary"></MudSwitch>
+                <MudSwitch Class="settings-toggle" LabelPlacement="Placement.Start" Label="@ResourceStrings.RelicAutoDrawLabel" @bind-Value="AutoJob__AutoDrawGachaRelic" Color="Color.Primary"></MudSwitch>
+            </div>
         </div>
     </MudCardContent>
 </MudCard>

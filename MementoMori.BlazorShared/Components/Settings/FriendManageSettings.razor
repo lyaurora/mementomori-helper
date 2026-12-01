@@ -19,7 +19,7 @@
     </MudCardHeader>
     <MudCardContent Class="settings-form">
         <MudSwitch T="bool" Class="settings-toggle" LabelPlacement="Placement.Start" Label="@ResourceStrings.Remove_friends_inactive_for_7_days" Value="_autoRemoveFriend" ValueChanged="AutoRemoveChanged" Color="Color.Primary"></MudSwitch>
-        <MudSelect Label="@ResourceStrings.Auto_remove_whitelist" MultiSelection="true" T="FriendInfo" Disabled="@(!_autoRemoveFriend || _friendList.Count == 0)" @bind-SelectedValues="_friendWhiteList" @bind-SelectedValues:after="SaveFriendManageConfig" MultiSelectionTextFunc="list => string.Format(ResourceStrings.SelectedXItems, list.Count)" Variant="Variant.Outlined" Margin="Margin.Dense">
+        <MudSelect Label="@ResourceStrings.Auto_remove_whitelist" MultiSelection="true" Dense="true" T="FriendInfo" Disabled="@(!_autoRemoveFriend || _friendList.Count == 0)" @bind-SelectedValues="_friendWhiteList" @bind-SelectedValues:after="SaveFriendManageConfig" MultiSelectionTextFunc="list => string.Format(ResourceStrings.SelectedXItems, list.Count)" Variant="Variant.Outlined" Margin="Margin.Dense">
             @foreach (var friend in _friendList)
             {
                 <MudSelectItem Value="friend">

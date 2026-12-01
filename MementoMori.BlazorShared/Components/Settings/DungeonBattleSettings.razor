@@ -30,7 +30,7 @@
                             <span class="setting-item-art"><img src="@icon" @key="icon" width="28" height="28" loading="lazy" decoding="async" alt="" onerror="this.remove()"></span>
                         }
                         <span class="setting-item-text">@text</span>
-                        <MudIconButton Class="setting-item-remove" Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="@($"{Masters.TextResourceTable.Get("[BulkBuyProductRemoveCartItemButtonLabel]")}: {text}")" OnClick="() => DungeonBattleRemoveItem(item)" />
+                        <MudIconButton Class="setting-item-remove" Icon="@Icons.Material.Filled.Close" Size="Size.Small" title="@ResourceStrings.Delete" aria-label="@($"{Masters.TextResourceTable.Get("[BulkBuyProductRemoveCartItemButtonLabel]")}: {text}")" OnClick="() => DungeonBattleRemoveItem(item)" />
                     </div>
                 }
             </div>
@@ -45,7 +45,7 @@
     </TitleContent>
     <DialogContent>
         <div class="setting-dialog-fields">
-        <MudSelect T="UserItem" Label="@ResourceStrings.DungeonBattleTargetItems" @bind-Value="_dungeonBattleSelectedItem" Placeholder="@ResourceStrings.NotSelected" Variant="Variant.Outlined" Margin="Margin.Dense">
+        <MudSelect T="UserItem" Label="@ResourceStrings.DungeonBattleTargetItems" @bind-Value="_dungeonBattleSelectedItem" Placeholder="@ResourceStrings.NotSelected" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense">
             @foreach (var item in _dungeonBattleShopItems)
             {
                 <MudSelectItem T="UserItem" Value="item">@(ItemUtil.GetItemName(item))</MudSelectItem>
@@ -56,7 +56,7 @@
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="() => _dungeonBattleSelectItemDialog = false">@Masters.TextResourceTable.Get("[CommonCancelLabel]")</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ConfirmDungeonBattleSelectItem">@Masters.TextResourceTable.Get("[CommonDecisionLabel]")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_dungeonBattleSelectedItem == null)" OnClick="ConfirmDungeonBattleSelectItem">@Masters.TextResourceTable.Get("[CommonDecisionLabel]")</MudButton>
     </DialogActions>
 </MudDialog>
 

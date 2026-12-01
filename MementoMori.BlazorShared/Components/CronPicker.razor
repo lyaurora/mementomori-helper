@@ -40,7 +40,7 @@
                         <button type="button" aria-pressed="@(_days.Contains(code) ? "true" : "false")" class="app-choice cron-chip" @onclick="() => ToggleDay(code)">@name</button>
                     }
                 </div>
-                <MudTextField T="string" InputType="InputType.Time" Value="@($"{_hours[0]:00}:{_minute:00}")" ValueChanged="SetWeeklyTime" Variant="Variant.Outlined" Margin="Margin.Dense" Class="cron-time" aria-label="@Label"/>
+                <MudTextField T="string" InputType="InputType.Time" Label="@ResourceStrings.ServerTimeLabel" Value="@($"{_hours[0]:00}:{_minute:00}")" ValueChanged="SetWeeklyTime" Variant="Variant.Outlined" Margin="Margin.Dense" Class="cron-time" aria-label="@($"{Label} ({ResourceStrings.ServerTimeLabel})")"/>
                 break;
             default:
                 <MudTextField T="string" Value="_customText" ValueChanged="SaveCustom" Immediate="true" DebounceInterval="400" Placeholder="0 0 4 ? * *"
@@ -66,8 +66,9 @@
             }
             @if (!string.IsNullOrEmpty(Default))
             {
+                var isDefault = string.Equals((Value ?? "").Trim(), Default.Trim(), StringComparison.Ordinal);
                 <MudTooltip Text="@ResourceStrings.ResettoDefault" RootClass="cron-reset">
-                    <MudIconButton Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" OnClick="Reset" aria-label="@ResourceStrings.ResettoDefault"/>
+                    <MudIconButton Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" Disabled="@isDefault" OnClick="Reset" aria-label="@ResourceStrings.ResettoDefault"/>
                 </MudTooltip>
             }
         </div>

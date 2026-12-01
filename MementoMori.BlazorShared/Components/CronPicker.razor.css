@@ -1,4 +1,5 @@
-﻿.cron-picker { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--app-card-line); border-radius: 12px; background: var(--mud-palette-surface); }
+﻿.cron-picker { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--app-card-line); border-radius: 12px; background: var(--mud-palette-surface); container-type: inline-size; }
+html[data-theme="dark"] .cron-picker { border-color: var(--mud-palette-lines-inputs); }
 .cron-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 32px; }
 .cron-label { flex: 1 1 auto; min-width: 0; font-weight: 500; font-size: .875rem; line-height: 1.3; }
 /* Mode buttons own the whole row and stretch when they wrap, so a lone last button never floats. */
@@ -6,22 +7,31 @@
 .cron-mode { flex: 1 1 auto; padding: 0 7px; white-space: nowrap; }
 .cron-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
 .cron-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
-.cron-hours { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); }
+/* Always use exact divisors of 24 (4x6 or 6x4) so the hour grid never leaves an orphan row. */
+.cron-hours { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (min-width: 370px) {
+    .cron-hours { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
 /* Weekdays in one row of seven. */
 .cron-chips:not(.cron-hours) { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.cron-chip { padding: 0 10px; font-variant-numeric: tabular-nums; }
+.cron-chip { padding: 0 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cron-chips:not(.cron-hours) .cron-chip { padding: 0; white-space: nowrap; }
 .cron-body ::deep .cron-num { flex: 1 1 100px; max-width: 160px; }
 .cron-body ::deep .cron-time { flex: 0 0 140px; }
 .cron-body ::deep .cron-custom { flex: 1 1 0; min-width: 0; }
 .cron-body ::deep .cron-custom input { font-family: var(--app-mono); }
-.cron-body ::deep .cron-help { flex: none; margin-top: 9px; }
+.cron-body ::deep .cron-help { flex: none; margin-top: 3px; }
 .cron-next { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: .75rem; line-height: 1.4; color: var(--app-text-3); }
 .cron-next-label { flex: 0 0 100%; font-weight: 500; }
 .cron-next-time { font-variant-numeric: tabular-nums; color: var(--mud-palette-text-secondary); }
 .cron-next ::deep .cron-reset { margin-inline-start: auto; }
+@media (max-width: 400px) {
+    .cron-picker { padding: 10px 10px; }
+    .cron-chips:not(.cron-hours) { gap: 3px; }
+    .cron-chips:not(.cron-hours) .cron-chip { font-size: .75rem; }
+}
 @media (pointer: coarse) {
     /* Same 36px touch box site.css gives the other small icon buttons. */
     .cron-picker ::deep :is(.cron-help, .cron-reset .mud-icon-button) { min-width: 36px; min-height: 36px; }
-    .cron-body ::deep .cron-help { margin-top: 2px; }
+    .cron-body ::deep .cron-help { margin-top: 0; }
 }
