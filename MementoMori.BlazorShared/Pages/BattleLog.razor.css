@@ -78,6 +78,20 @@
     font-variant-numeric: tabular-nums;
 }
 
+.battle-log-clean-all {
+    color: var(--mud-palette-error);
+    font-weight: 500;
+}
+
+.battle-log-truncated {
+    padding: 8px 10px 4px;
+    border-top: 1px solid var(--mud-palette-divider-light);
+    color: var(--app-text-3);
+    font-size: .75rem;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
 .battle-log-empty {
     padding: 2rem 1rem;
     color: var(--mud-palette-text-secondary);
@@ -157,7 +171,13 @@
 }
 
 .battle-log-page ::deep .battle-log-table tr.is-dead {
-    opacity: .52;
+    opacity: .76;
+}
+
+.battle-log-page ::deep .battle-log-table tr.is-dead .battle-log-unit-name,
+.battle-log-page ::deep .battle-log-table tr.is-dead .battle-log-unit-sub,
+.battle-log-page ::deep .battle-log-table tr.is-dead td:last-child {
+    color: color-mix(in srgb, var(--mud-palette-text-primary) 55%, var(--mud-palette-text-secondary));
 }
 
 /* Third-party viewer frame: follows our card surface and border. */
@@ -185,13 +205,40 @@
     border: 0;
 }
 
-@media (max-width: 599.98px) {
+@media (max-width: 959.98px) {
+    .battle-log-list {
+        max-height: 32vh;
+    }
+}
+
+@media (max-width: 600px) {
     .battle-log-page ::deep .battle-log-card,
     .battle-log-frame {
         border-radius: 16px;
     }
 
-    /* On phones keep Unit / Damage / HP so rows don't overflow horizontally. */
+    /* On phones keep Unit / Damage / HP with fixed layout so HP Left is never clipped. */
+    .battle-log-page ::deep .battle-log-table table {
+        width: 100%;
+        table-layout: fixed;
+    }
+
+    .battle-log-page ::deep .battle-log-table.mud-table-dense tr th,
+    .battle-log-page ::deep .battle-log-table.mud-table-dense tr td {
+        padding-inline: 6px;
+    }
+
+    .battle-log-page ::deep .battle-log-table.mud-table-dense tr th:first-child,
+    .battle-log-page ::deep .battle-log-table.mud-table-dense tr td:first-child {
+        width: 48%;
+        padding-inline-start: 4px;
+    }
+
+    .battle-log-page ::deep .battle-log-table.mud-table-dense tr th:nth-child(2),
+    .battle-log-page ::deep .battle-log-table.mud-table-dense tr td:nth-child(2) {
+        width: 28%;
+    }
+
     .battle-log-page ::deep .battle-log-table th:nth-child(3),
     .battle-log-page ::deep .battle-log-table td:nth-child(3),
     .battle-log-page ::deep .battle-log-table th:nth-child(4),
@@ -199,7 +246,20 @@
         display: none;
     }
 
+    .battle-log-page ::deep .battle-log-table.mud-table-dense tr th:nth-child(5),
+    .battle-log-page ::deep .battle-log-table.mud-table-dense tr td:nth-child(5) {
+        width: 24%;
+        padding-inline-end: 4px;
+    }
+
     .battle-log-dmg-cell {
-        min-width: 96px;
+        min-width: 0;
+    }
+
+    .battle-log-unit-name,
+    .battle-log-unit-sub {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 }

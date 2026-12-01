@@ -40,7 +40,22 @@
     <MudSelect T="int" Class="shop-tab-select" @bind-Value="_selectedTabIndex" Label="@Masters.TextResourceTable.Get("[CommonHeaderExchangeLabel]")" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" ToStringFunc="@(i => i >= 0 && i < _tradeShopTabInfoList.Count ? TabName(Masters.TradeShopTabTable.GetById(_tradeShopTabInfoList[i].TradeShopTabId)) : "")">
         @foreach (var (tabInfo, index) in _tradeShopTabInfoList.Select((t, i) => (t, i)))
         {
-            <MudSelectItem T="int" Value="index">@TabName(Masters.TradeShopTabTable.GetById(tabInfo.TradeShopTabId))</MudSelectItem>
+            var selectTabMb = Masters.TradeShopTabTable.GetById(tabInfo.TradeShopTabId);
+            var selectTabName = TabName(selectTabMb);
+            var selectTabConsume = selectTabMb.ConsumeItemInfos?.FirstOrDefault();
+            <MudSelectItem T="int" Value="index">
+                <span class="shop-select-tab-label">
+                    @if (selectTabConsume != null && ItemIcon(selectTabConsume.ItemType, selectTabConsume.ItemId, 20) is { } selectTabIcon)
+                    {
+                        @selectTabIcon
+                    }
+                    else
+                    {
+                        <span class="shop-icon shop-icon-fallback"><MudIcon Icon="@Icons.Material.Outlined.Storefront" Size="Size.Small" /></span>
+                    }
+                    <span>@selectTabName</span>
+                </span>
+            </MudSelectItem>
         }
     </MudSelect>
     <MudTabs Class="shop-tabs" MinimumTabWidth="20px" @bind-ActivePanelIndex="_selectedTabIndex">
@@ -52,7 +67,7 @@
                 var tabConsume = tradeShopTabMb.ConsumeItemInfos?.FirstOrDefault();
                 <MudTabPanel Text="@(tabName)">
                     <TabContent>
-                        <span class="shop-tab-label">@if (tabConsume != null) {@ItemIcon(tabConsume.ItemType, tabConsume.ItemId, 20)} else {<span class="shop-icon shop-icon-fallback"><MudIcon Icon="@Icons.Material.Outlined.Storefront" Size="Size.Small" /></span>}<span>@tabName</span></span>
+                        <span class="shop-tab-label">@if (tabConsume != null && ItemIcon(tabConsume.ItemType, tabConsume.ItemId, 20) is { } tabIcon) {@tabIcon} else {<span class="shop-icon shop-icon-fallback"><MudIcon Icon="@Icons.Material.Outlined.Storefront" Size="Size.Small" /></span>}<span>@tabName</span></span>
                     </TabContent>
                     <ChildContent>
                     <MudPaper Elevation="0" Class="shop-balance-bar mb-4">
@@ -96,7 +111,14 @@
 
                                 }
 
-                                var buyBtnDisabled = (item.LimitTradeCount > 0 && item.IsSoldOut()) || buyMaxCount == 0;
+                                var isSoldOut = item.LimitTradeCount > 0 && item.IsSoldOut();
+                                var isShort = !isSoldOut && buyMaxCount == 0;
+                                var buyBtnDisabled = isSoldOut || isShort;
+                                var buyTitle = isSoldOut
+                                    ? $"{ResourceStrings.SoldOut} ({consumeText})"
+                                    : isShort
+                                        ? $"{consumeText} ({ResourceStrings.InsufficientBalance})"
+                                        : consumeText;
 
                                 <MudItem Class="shop-product-item">
                                     <MudCard Elevation="2" Class="shop-product-card">
@@ -112,7 +134,7 @@
                                                 }
                                                 else
                                                 {
-                                                    <span class="shop-icon" style="width:48px;height:48px"></span>
+                                                    <span class="shop-icon shop-icon-fallback" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.AllInbox" /></span>
                                                 }
                                                 <MudText Class="shop-product-title">@itemName</MudText>
 
@@ -132,12 +154,23 @@
                                             </div>
                                         </MudCardContent>
                                         <MudCardActions Class="shop-product-actions">
-                                            <MudButton Class="shop-buy-button" data-free="@(item.ConsumeItem1 == null)" Variant="Variant.Filled" Color="Color.Primary" Disabled="buyBtnDisabled" title="@consumeText" aria-label="@consumeText" OnClick="() => BuyItem(tab, item)">
-                                                @if (item.ConsumeItem1 == null) { @consumeText }
+                                            <MudButton Class="@($"shop-buy-button{(isSoldOut ? " is-sold-out" : isShort ? " is-short" : "")}")" data-free="@(item.ConsumeItem1 == null)" Variant="Variant.Filled" Color="Color.Primary" Disabled="buyBtnDisabled" title="@buyTitle" aria-label="@buyTitle" OnClick="() => BuyItem(tab, item)">
+                                                @if (isSoldOut)
+                                                {
+                                                    <span class="shop-sold-out">@ResourceStrings.SoldOut</span>
+                                                }
+                                                else if (item.ConsumeItem1 == null)
+                                                {
+                                                    @consumeText
+                                                }
                                                 else
                                                 {
                                                     @Cost(item.ConsumeItem1)
                                                     @if (item.ConsumeItem2 != null) { @Cost(item.ConsumeItem2) }
+                                                    @if (isShort)
+                                                    {
+                                                        <span class="shop-short-hint">@ResourceStrings.InsufficientBalance</span>
+                                                    }
                                                 }
                                             </MudButton>
                                             <MudIconButton Class="shop-auto-buy-button" Icon="@Icons.Material.Filled.AlarmAdd" Variant="Variant.Outlined" Color="Color.Primary" title="@ResourceStrings.AutoBuy" aria-label="@ResourceStrings.AutoBuy" OnClick="() => ShowAutoBuyDialog(tradeShopTabMb, item)"></MudIconButton>
@@ -195,7 +228,7 @@
                 <MudSelectItem T="UserItem" Value="item">@($"{ItemUtil.GetItemName(item)}")</MudSelectItem>
             }
         </MudSelect>
-        <MudTextField Label="@ResourceStrings.Amount_consumed" Variant="Variant.Outlined" Margin="Margin.Dense" T="long" @bind-Value="_selectedConsumeCount" AutoFocus="true" HelperText="@ResourceStrings.Set_to_0_for_any_amount"></MudTextField>
+        <MudTextField Label="@ResourceStrings.Amount_consumed" Variant="Variant.Outlined" Margin="Margin.Dense" T="long" @bind-Value="_selectedConsumeCount" HelperText="@ResourceStrings.Set_to_0_for_any_amount"></MudTextField>
         </div>
         }
     </DialogContent>

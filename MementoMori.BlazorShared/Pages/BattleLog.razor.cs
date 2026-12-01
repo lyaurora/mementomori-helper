@@ -30,6 +30,7 @@ public partial class BattleLog
     private string? _parseError;
     private bool _showReplay;
     private bool _pendingReplayPush;
+    private bool _pendingReplayScroll;
 
     private IReadOnlyList<BattleLogEntry> VisibleEntries => _visibleEntries;
 
@@ -55,11 +56,17 @@ public partial class BattleLog
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_pendingReplayPush || !_showReplay || _selectedResult == null) return;
+        var shouldPush = _pendingReplayPush && _showReplay && _selectedResult != null;
+        var shouldScroll = _pendingReplayScroll && _showReplay && _selectedResult != null;
+        if (!shouldPush && !shouldScroll) return;
         _pendingReplayPush = false;
+        _pendingReplayScroll = false;
         try
         {
-            await JS.InvokeVoidAsync("showBattleLog", SerializeViewerJson(_selectedResult));
+            if (shouldPush)
+                await JS.InvokeVoidAsync("showBattleLog", SerializeViewerJson(_selectedResult!));
+            if (shouldScroll)
+                await JS.InvokeVoidAsync("mementoScrollIntoView", ".battle-log-frame");
         }
         catch (JSDisconnectedException) { }
         catch (JSException) { }
@@ -162,12 +169,21 @@ public partial class BattleLog
         SelectedBattleResult = null;
         _showReplay = false;
         _pendingReplayPush = false;
+        _pendingReplayScroll = false;
     }
 
     private void ToggleReplay()
     {
         _showReplay = !_showReplay;
-        if (_showReplay && _selectedResult != null) _pendingReplayPush = true;
+        if (_showReplay && _selectedResult != null)
+        {
+            _pendingReplayPush = true;
+            _pendingReplayScroll = true;
+        }
+        else
+        {
+            _pendingReplayScroll = false;
+        }
     }
 
     private void GetLogs()

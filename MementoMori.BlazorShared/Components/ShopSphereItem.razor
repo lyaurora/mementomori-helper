@@ -4,9 +4,20 @@
 @using MementoMori.Ortega.Custom
 @using MementoMori.Ortega.Share
 @using MementoMori.Ortega.Share.Data.ApiInterface.TradeShop
+@using MementoMori.Ortega.Share.Data.Item
 @using MementoMori.Ortega.Share.Data.TradeShop
 @using MementoMori.Ortega.Share.Master.Data
+@using MementoMori.WebUI.UI
 @inject IDialogService DialogService
+@inject AtlasManager AtlasManager
+@{
+    var maxCount = MaxBuyCount;
+    var canBuy = BuyBtnEnabled && maxCount > 0;
+    var tradeShopSphereMb = Masters.TradeShopSphereTable.GetBySphereLevel(_buyLv);
+    var qty = Math.Max(1, _buyCount);
+    var consumeText = ConsumeText;
+    var buyTitle = canBuy ? consumeText : string.IsNullOrEmpty(consumeText) ? ResourceStrings.InsufficientBalance : $"{consumeText} ({ResourceStrings.InsufficientBalance})";
+}
 @if (SelectedSphere != null)
 {
     <span class="shop-sphere-icon"><SphereIcon SphereMb="SelectedSphere" Size="48" /></span>
@@ -18,15 +29,44 @@
         </CardHeaderContent>
     </MudCardHeader>
     <MudCardContent>
-        <MudSlider Min="1" Max="9" ValueLabel="true" @bind-Value="_buyLv">
+        <MudSlider T="int" Min="1" Max="9" ValueLabel="true" Value="_buyLv" ValueChanged="OnBuyLvChanged">
             @Masters.TextResourceTable.Get("[EquipmentSphereSynthesisSphereLv]") @_buyLv
         </MudSlider>
-        <MudSlider Min="1" Max="@Math.Max(1, MaxBuyCount)" Disabled="@(!BuyBtnEnabled)" ValueLabel="true" @bind-Value="_buyCount">
-            @Masters.TextResourceTable.Get("[BulkBuyProductCartItemCountFormat]", _buyCount)
-        </MudSlider>
+        <div class="shop-sphere-qty">
+            <div class="shop-sphere-qty-label">
+                <span>@ResourceStrings.Quantity</span>
+                @if (maxCount > 0)
+                {
+                    <span class="shop-sphere-qty-max">/ @maxCount.ToString("N0")</span>
+                }
+            </div>
+            <div class="shop-sphere-qty-row">
+                <MudButton Class="shop-sphere-qty-btn" Size="Size.Small" Variant="Variant.Outlined" Disabled="@(!canBuy || _buyCount <= 1)" OnClick="() => SetBuyCount(_buyCount - 1)" aria-label="-1">-1</MudButton>
+                <MudNumericField T="int" Class="shop-sphere-qty-input" Value="_buyCount" ValueChanged="SetBuyCount" Min="1" Max="@Math.Max(1, maxCount)" Disabled="@(!canBuy)" HideSpinButtons="true" InputMode="InputMode.numeric" Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@ResourceStrings.Quantity" />
+                <MudButton Class="shop-sphere-qty-btn" Size="Size.Small" Variant="Variant.Outlined" Disabled="@(!canBuy || _buyCount >= maxCount)" OnClick="() => SetBuyCount(_buyCount + 1)" aria-label="+1">+1</MudButton>
+                <MudButton Class="shop-sphere-qty-btn is-max" Size="Size.Small" Variant="Variant.Outlined" Disabled="@(!canBuy || _buyCount >= maxCount)" OnClick="() => SetBuyCount(maxCount)">@ResourceStrings.Max</MudButton>
+            </div>
+        </div>
     </MudCardContent>
-    <MudCardActions>
-        <MudButton Class="shop-buy-button" Variant="Variant.Filled" Color="Color.Primary" Disabled="!BuyBtnEnabled || _buying" OnClick="BuySphere">@ConsumeText</MudButton>
+    <MudCardActions Class="shop-sphere-actions">
+        <MudButton Class="@($"shop-buy-button{(canBuy ? "" : " is-short")}")" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!canBuy || _buying)" title="@buyTitle" aria-label="@buyTitle" OnClick="BuySphere">
+            @if (tradeShopSphereMb?.ConsumeItem1 != null)
+            {
+                @SphereCost(tradeShopSphereMb.ConsumeItem1, qty)
+                @if (tradeShopSphereMb.ConsumeItem2 != null)
+                {
+                    @SphereCost(tradeShopSphereMb.ConsumeItem2, qty)
+                }
+                @if (!canBuy)
+                {
+                    <span class="shop-short-hint">@ResourceStrings.InsufficientBalance</span>
+                }
+            }
+            else
+            {
+                @consumeText
+            }
+        </MudButton>
     </MudCardActions>
 </MudCard>
 
@@ -52,6 +92,7 @@
     {
         get
         {
+            if (ViewModel?.UserSyncData == null) return 0;
             var tradeShopSphereMb = Masters.TradeShopSphereTable.GetBySphereLevel(_buyLv);
             if (tradeShopSphereMb?.ConsumeItem1 == null || tradeShopSphereMb.ConsumeItem1.ItemCount <= 0) return 0;
             var count = tradeShopSphereMb.ConsumeItem1.ItemCount;
@@ -80,6 +121,7 @@
     {
         get
         {
+            if (ViewModel?.UserSyncData == null) return false;
             var tradeShopSphereMb = Masters.TradeShopSphereTable.GetBySphereLevel(_buyLv);
             if (tradeShopSphereMb?.ConsumeItem1 == null) return false;
             var count = tradeShopSphereMb.ConsumeItem1.ItemCount;
@@ -105,16 +147,36 @@
             var qty = Math.Max(1, _buyCount);
             var name = ItemUtil.GetItemName(tradeShopSphereMb.ConsumeItem1);
             var count = tradeShopSphereMb.ConsumeItem1.ItemCount * qty;
-            var text = $"{name} × {count}";
+            var text = $"{name} × {count:N0}";
             if (tradeShopSphereMb.ConsumeItem2 != null)
             {
                 name = ItemUtil.GetItemName(tradeShopSphereMb.ConsumeItem2);
                 count = tradeShopSphereMb.ConsumeItem2.ItemCount * qty;
-                text = $"{text} {name} × {count}";
+                text = $"{text} {name} × {count:N0}";
             }
 
             return text;
         }
+    }
+
+    private RenderFragment SphereCost(UserItem c, int qty)
+    {
+        var total = c.ItemCount * qty;
+        return AtlasManager.GetItemIcon(c.ItemType, c.ItemId) is { } url
+            ? @<span class="shop-cost"><span class="shop-icon" style="width:20px;height:20px"><img src="@url" @key="url" width="20" height="20" loading="lazy" decoding="async" alt="" onerror="this.remove()" /></span> × @total.ToString("N0")</span>
+            : @<span class="shop-cost">@ItemUtil.GetItemName(c) × @total.ToString("N0")</span>;
+    }
+
+    private void OnBuyLvChanged(int lv)
+    {
+        _buyLv = Math.Clamp(lv, 1, 9);
+        _buyCount = Math.Clamp(_buyCount, 1, Math.Max(1, MaxBuyCount));
+    }
+
+    private void SetBuyCount(int value)
+    {
+        var maxCount = MaxBuyCount;
+        _buyCount = Math.Clamp(value, 1, Math.Max(1, maxCount));
     }
 
     private SphereMB? SelectedSphere => SphereMb == null ? null : Masters.SphereTable.GetByCategoryIdAndLevel(SphereMb.CategoryId, _buyLv) ?? SphereMb;
@@ -135,7 +197,9 @@
     private async Task BuySphere()
     {
         // set before the first await so a double click cannot stack a second confirm/purchase
-        if (_buying || !BuyBtnEnabled || _buyCount < 1) return;
+        var maxCount = MaxBuyCount;
+        _buyCount = Math.Clamp(_buyCount, 1, Math.Max(1, maxCount));
+        if (_buying || !BuyBtnEnabled || maxCount <= 0 || _buyCount < 1) return;
         var targetSphere = Masters.SphereTable.GetByCategoryIdAndLevel(SphereMb.CategoryId, _buyLv);
         if (targetSphere == null) return;
         _buying = true;

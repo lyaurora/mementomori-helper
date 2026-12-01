@@ -1,19 +1,70 @@
-﻿@using MementoMori.Ortega.Share
+﻿@inject MementoMori.WebUI.UI.AtlasManager Atlas
+@using MementoMori.Ortega.Share
 @using MementoMori.Ortega.Share.Enums
-<MudDialog Class="gacha-select-dialog">
+<MudDialog Class="gacha-select-dialog" ContentStyle="padding-top: 0">
     <DialogContent>
-        <div class="gacha-select-count@(_picked.Count > Max ? " is-over" : "")" aria-live="polite">@_picked.Count / @Max</div>
-        <div class="gacha-select-grid">
-            @foreach (var (id, element) in _candidates)
+        <div class="gacha-select-header">
+            @if (MaxPerElement > 0)
             {
-                var on = _picked.Contains(id);
-                var name = Masters.CharacterTable.GetCharacterName(id);
-                <button type="button" class="app-pick gacha-select-choice" aria-pressed="@(on ? "true" : "false")" disabled="@(!on && Max > 1 && IsFull(element))" @onclick="() => Toggle(id)">
-                    <PlayerAvatar IconId="id" Name="@name" Size="64" />
-                    <span>@name</span>
-                </button>
+                <span class="gacha-select-hint">@string.Format(ResourceStrings.MaxPerElementHint, MaxPerElement)</span>
             }
+            <span class="gacha-select-count@(_picked.Count > Max ? " is-over" : "")" aria-live="polite">@_picked.Count / @Max</span>
         </div>
+        @if (_outsidePoolNames.Count > 0)
+        {
+            <div class="gacha-select-outside" role="status">
+                <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" aria-hidden="true" />
+                <span>@ResourceStrings.GachaCurrentSelectionOutsidePool: @string.Join(ResourceStrings.ListSeparator, _outsidePoolNames)</span>
+            </div>
+        }
+        @if (MaxPerElement > 0)
+        {
+            @foreach (var group in _candidates.GroupBy(c => c.Element))
+            {
+                var element = group.Key;
+                var pickedInGroup = group.Count(c => _picked.Contains(c.Id));
+                var groupFull = pickedInGroup >= MaxPerElement;
+                var totalFull = _picked.Count >= Max;
+                <section class="gacha-select-group">
+                    <div class="gacha-select-group-head">
+                        @if (element != ElementType.None)
+                        {
+                            var elementIcon = Atlas.GetIconCharacterElement(element);
+                            <img class="gacha-select-element-icon" src="@elementIcon" @key="elementIcon" width="18" height="18" loading="lazy" decoding="async" alt="" onerror="this.remove()" />
+                        }
+                        <span class="gacha-select-group-title">@Tr(element)</span>
+                        <span class="gacha-select-group-badge@(groupFull ? " is-full" : "")">@pickedInGroup / @MaxPerElement</span>
+                    </div>
+                    <div class="gacha-select-grid">
+                        @foreach (var (id, _) in group)
+                        {
+                            var on = _picked.Contains(id);
+                            var name = Masters.CharacterTable.GetCharacterName(id);
+                            var isDisabled = !on && Max > 1 && (groupFull || totalFull);
+                            var disabledHint = !isDisabled ? null : groupFull ? string.Format(ResourceStrings.MaxPerElementHint, MaxPerElement) : $"{_picked.Count} / {Max}";
+                            <button type="button" class="app-pick gacha-select-choice" aria-pressed="@(on ? "true" : "false")" disabled="@isDisabled" title="@disabledHint" @onclick="() => Toggle(id)">
+                                <PlayerAvatar IconId="id" Name="@name" Size="64" />
+                                <span>@name</span>
+                            </button>
+                        }
+                    </div>
+                </section>
+            }
+        }
+        else
+        {
+            <div class="gacha-select-grid">
+                @foreach (var (id, element) in _candidates)
+                {
+                    var on = _picked.Contains(id);
+                    var name = Masters.CharacterTable.GetCharacterName(id);
+                    <button type="button" class="app-pick gacha-select-choice" aria-pressed="@(on ? "true" : "false")" disabled="@(!on && Max > 1 && IsFull(element))" @onclick="() => Toggle(id)">
+                        <PlayerAvatar IconId="id" Name="@name" Size="64" />
+                        <span>@name</span>
+                    </button>
+                }
+            </div>
+        }
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="() => MudDialog.Cancel()">@Tr("[CommonCancelLabel]")</MudButton>
@@ -31,13 +82,23 @@
 
     private (long Id, ElementType Element)[] _candidates = [];
     private List<long> _picked = [];
+    private List<string> _outsidePoolNames = [];
 
     protected override void OnInitialized()
     {
+        var candidateSet = Candidates.ToHashSet();
         _candidates = Candidates.Distinct()
             .Select(id => (Id: id, Element: Masters.CharacterTable.GetById(id)?.ElementType ?? default))
             .OrderBy(c => c.Element).ThenBy(c => c.Id).ToArray();
-        _picked = Selected.Where(Candidates.Contains).ToList();
+        _picked = Selected.Where(candidateSet.Contains).ToList();
+        _outsidePoolNames = Selected.Where(id => !candidateSet.Contains(id))
+            .Distinct()
+            .Select(id =>
+            {
+                var name = Masters.CharacterTable.GetCharacterName(id);
+                return string.IsNullOrWhiteSpace(name) ? $"#{id}" : name;
+            })
+            .ToList();
     }
 
     private bool IsFull(ElementType element) =>

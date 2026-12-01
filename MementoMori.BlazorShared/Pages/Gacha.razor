@@ -1,4 +1,5 @@
 ﻿@inject IDialogService DialogService
+@inject ISnackbar Snackbar
 @inject MementoMori.WebUI.UI.AtlasManager Atlas
 @using System.Text
 @using MementoMori.BlazorShared.Components
@@ -223,7 +224,7 @@
             if (_selectListMap != null) _selectListMap[type] = response.SetCharacterIdList ?? ids;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception e) { if (!token.IsCancellationRequested) alertMessage = e.Message; }
+        catch (Exception e) { if (!token.IsCancellationRequested) { alertMessage = e.Message; Snackbar?.Add(e.Message, Severity.Warning); } }
         finally { _selecting = false; }
     }
 
@@ -269,7 +270,7 @@
             await DialogService.ShowMessageBoxAsync(ResourceStrings.GachaResult, (MarkupString) msg.ToString(), Masters.TextResourceTable.Get("[CommonOkLabel]"));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception e) { if (!token.IsCancellationRequested) alertMessage = e.Message; }
+        catch (Exception e) { if (!token.IsCancellationRequested) { alertMessage = e.Message; Snackbar?.Add(e.Message, Severity.Warning); } }
         finally { _drawing = false; }
     }
 
@@ -285,10 +286,12 @@
             var parameters = new DialogParameters<GachaDetail>();
             parameters.Add(d => d.GachaCaseInfo, gachaCaseInfo);
             parameters.Add(d => d.LotteryItemList, lotteryItemListResponse);
-            await DialogService.ShowAsync<GachaDetail>(Masters.TextResourceTable.Get("[CommonDetailLabel]"), parameters, new DialogOptions {CloseButton = true, CloseOnEscapeKey = true, DefaultFocus = DefaultFocus.FirstChild});
+            var bannerTitle = Tr(Masters.GachaCaseUiTable.GetById(gachaCaseInfo.GachaCaseUiId)?.NameKey);
+            var dialogTitle = string.IsNullOrWhiteSpace(bannerTitle) ? Masters.TextResourceTable.Get("[CommonDetailLabel]") : bannerTitle;
+            await DialogService.ShowAsync<GachaDetail>(dialogTitle, parameters, new DialogOptions {CloseButton = true, CloseOnEscapeKey = true, DefaultFocus = DefaultFocus.Element});
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception e) { if (!token.IsCancellationRequested) alertMessage = e.Message; }
+        catch (Exception e) { if (!token.IsCancellationRequested) { alertMessage = e.Message; Snackbar?.Add(e.Message, Severity.Warning); } }
     }
 
 }

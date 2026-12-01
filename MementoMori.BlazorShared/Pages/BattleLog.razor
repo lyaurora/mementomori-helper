@@ -29,12 +29,17 @@
                             <MudTooltip Text="@ResourceStrings.Sync">
                                 <MudIconButton Icon="@Icons.Material.Rounded.Refresh" Size="Size.Small" aria-label="@ResourceStrings.Sync" OnClick="ReloadLogs" />
                             </MudTooltip>
-                            <MudMenu Icon="@Icons.Material.Rounded.DeleteSweep" Size="Size.Small" Dense="true" AriaLabel="@ResourceStrings.BattleLogCleanRange">
-                                <MudMenuItem OnClick="() => CleanBattleLogs(1)">@ResourceStrings.BattleLogCleanOption1Day</MudMenuItem>
-                                <MudMenuItem OnClick="() => CleanBattleLogs(7)">@ResourceStrings.BattleLogCleanOption1Week</MudMenuItem>
-                                <MudMenuItem OnClick="() => CleanBattleLogs(30)">@ResourceStrings.BattleLogCleanOption1Month</MudMenuItem>
-                                <MudMenuItem OnClick="() => CleanBattleLogs(0)">@ResourceStrings.BattleLogCleanOptionAll</MudMenuItem>
-                            </MudMenu>
+                            <MudTooltip Text="@ResourceStrings.CleanBattleLogs">
+                                <MudMenu Icon="@Icons.Material.Rounded.DeleteSweep" Size="Size.Small" Dense="true" AriaLabel="@ResourceStrings.CleanBattleLogs">
+                                    <MudMenuItem OnClick="() => CleanBattleLogs(1)">@ResourceStrings.BattleLogCleanOption1Day</MudMenuItem>
+                                    <MudMenuItem OnClick="() => CleanBattleLogs(7)">@ResourceStrings.BattleLogCleanOption1Week</MudMenuItem>
+                                    <MudMenuItem OnClick="() => CleanBattleLogs(30)">@ResourceStrings.BattleLogCleanOption1Month</MudMenuItem>
+                                    <MudDivider />
+                                    <MudMenuItem Class="mud-error-text" Icon="@Icons.Material.Outlined.Delete" IconColor="Color.Error" OnClick="() => CleanBattleLogs(0)">
+                                        <span class="battle-log-clean-all">@ResourceStrings.BattleLogCleanOptionAll</span>
+                                    </MudMenuItem>
+                                </MudMenu>
+                            </MudTooltip>
                         </div>
                     </CardHeaderActions>
                 </MudCardHeader>
@@ -74,6 +79,10 @@
                                         <time class="battle-log-row-time" datetime="@e.Time.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss")">@e.Time.UtcDateTime.ToString("MM/dd HH:mm")</time>
                                     </span>
                                 </button>
+                            }
+                            @if (VisibleEntries.Count > 300)
+                            {
+                                <div class="battle-log-truncated" role="presentation">@string.Format(ResourceStrings.BattleLogTruncatedHint, 300, VisibleEntries.Count)</div>
                             }
                         </div>
                     }
@@ -155,7 +164,7 @@
                                     <thead>
                                         <tr>
                                             <th>@ResourceStrings.BattleUnit</th>
-                                            <th>@ResourceStrings.BattleDamageDealt</th>
+                                            <th class="battle-log-num">@ResourceStrings.BattleDamageDealt</th>
                                             <th class="battle-log-num">@ResourceStrings.BattleTaken</th>
                                             <th class="battle-log-num">@ResourceStrings.BattleHealed</th>
                                             <th class="battle-log-num">@ResourceStrings.BattleHpLeft</th>
@@ -165,10 +174,12 @@
                                         @foreach (var r in team)
                                         {
                                             var hpPct = r.MaxHp > 0 ? Math.Clamp((double)r.Hp / r.MaxHp * 100d, 0d, 100d) : 0d;
+                                            var unitName = GetUnitName(r);
+                                            var unitSub = $"Lv {r.CharacterLevel} · {Tr(r.ElementType)}{(string.IsNullOrEmpty(r.PlayerName) ? "" : $" · {r.PlayerName}")}";
                                             <tr class="@(r.Hp <= 0 ? "is-dead" : null)">
                                                 <td>
-                                                    <div class="battle-log-unit-name">@GetUnitName(r)</div>
-                                                    <div class="battle-log-unit-sub">Lv @r.CharacterLevel · @Tr(r.ElementType)@(string.IsNullOrEmpty(r.PlayerName) ? "" : $" · {r.PlayerName}")</div>
+                                                    <div class="battle-log-unit-name" title="@unitName">@unitName</div>
+                                                    <div class="battle-log-unit-sub" title="@unitSub">@unitSub</div>
                                                 </td>
                                                 <td class="battle-log-dmg-cell">
                                                     <div class="battle-log-num">@FormatShortNumber(r.TotalGiveDamage)</div>

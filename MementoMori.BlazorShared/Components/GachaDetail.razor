@@ -14,13 +14,19 @@
 <DialogContent>
 <section class="gacha-detail">
 <MudPaper Class="gacha-detail-surface" Elevation="0">
-    <MudGrid>
-        <MudItem xs="12" md="12">
-            <div class="gacha-detail-heading">@((MarkupString) detailHeader.Replace("\n", "<br/>"))</div>
-        </MudItem>
-        <MudItem xs="12" md="12">
-            <div class="gacha-detail-description">@((MarkupString) detailBody.Replace("\n", "<br/>"))</div>
-        </MudItem>
+    <MudGrid Spacing="3">
+        @if (!string.IsNullOrWhiteSpace(detailHeader))
+        {
+            <MudItem xs="12" md="12">
+                <div class="gacha-detail-heading">@((MarkupString) detailHeader.Replace("\n", "<br/>"))</div>
+            </MudItem>
+        }
+        @if (!string.IsNullOrWhiteSpace(detailBody))
+        {
+            <MudItem xs="12" md="12">
+                <div class="gacha-detail-description">@((MarkupString) detailBody.Replace("\n", "<br/>"))</div>
+            </MudItem>
+        }
         <MudItem xs="12" md="12">
             @if (LotteryItemList.GachaBonusRateList.IsNotNullOrEmpty())
             {
@@ -90,7 +96,8 @@
             }
             @if (LotteryItemList.GachaRarityRateSpecialList.IsNotNullOrEmpty())
             {
-                <MudField Class="gacha-detail-section" Label="@TextResourceTable.Get("[GachaLotteryRarityDropRate]")" Variant="Variant.Outlined">
+                var raritySpecialLabel = $"{TextResourceTable.Get("[GachaLotteryRarityDropRate]")} ({ResourceStrings.GachaSpecialRate})";
+                <MudField Class="gacha-detail-section" Label="@raritySpecialLabel" Variant="Variant.Outlined">
                     <MudSimpleTable Class="gacha-detail-table gacha-rarity-table" Dense="true" Elevation="0">
                         <colgroup><col/><col class="gacha-rarity-rate-column"/></colgroup>
                         <tbody>
@@ -125,7 +132,8 @@
             }
             @if (LotteryItemList.GachaItemRateSpecialList.IsNotNullOrEmpty())
             {
-                <MudField Class="gacha-detail-section" Label="@TextResourceTable.Get("[GachaLotteryIndividualDropRates]")" Variant="Variant.Outlined">
+                var itemSpecialLabel = $"{TextResourceTable.Get("[GachaLotteryIndividualDropRates]")} ({ResourceStrings.GachaSpecialRate})";
+                <MudField Class="gacha-detail-section" Label="@itemSpecialLabel" Variant="Variant.Outlined">
                     <MudSimpleTable Class="gacha-detail-table gacha-item-table" Dense="true" Elevation="0">
                         <colgroup><col/><col class="gacha-item-rarity-column"/><col class="gacha-item-rate-column"/></colgroup>
                         <tbody>
@@ -142,17 +150,26 @@
                 </MudField>
             }
         </MudItem>
-        <MudItem xs="12" md="12">
-            <div class="gacha-detail-notes">@((MarkupString) detailFooter.Replace("\n", "<br/>"))</div>
-        </MudItem>
+        @if (!string.IsNullOrWhiteSpace(detailFooter))
+        {
+            <MudItem xs="12" md="12">
+                <div class="gacha-detail-notes">@((MarkupString) detailFooter.Replace("\n", "<br/>"))</div>
+            </MudItem>
+        }
     </MudGrid>
 </MudPaper>
 </section>
 </DialogContent>
+<DialogActions>
+    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => MudDialog.Close()">@ResourceStrings.Close</MudButton>
+</DialogActions>
 </MudDialog>
 
 
 @code {
+
+    [CascadingParameter]
+    IMudDialogInstance MudDialog { get; set; }
 
     [Parameter]
     public GetLotteryItemListResponse LotteryItemList { get; set; }
@@ -162,9 +179,9 @@
 
     private IReadOnlyList<UserItem> AddRewardList = Array.Empty<UserItem>();
 
-    private string detailHeader;
-    private string detailBody;
-    private string detailFooter;
+    private string detailHeader = string.Empty;
+    private string detailBody = string.Empty;
+    private string detailFooter = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
