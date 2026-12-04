@@ -932,4 +932,5 @@
   <data name="AllElements" xml:space="preserve"><value>All</value></data>
   <data name="SortDirectionToggle" xml:space="preserve"><value>Toggle sort order</value></data>
   <data name="MaxPerElementHint" xml:space="preserve"><value>Max {0} per element</value></data>
+  <data name="AccountManagementEmpty" xml:space="preserve"><value>No accounts added yet. Click Add in the top right to get started.</value></data>
 </root>

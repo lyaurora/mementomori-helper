@@ -826,4 +826,5 @@
   <data name="AllElements" xml:space="preserve"><value>전체</value></data>
   <data name="SortDirectionToggle" xml:space="preserve"><value>정렬 순서 전환</value></data>
   <data name="MaxPerElementHint" xml:space="preserve"><value>속성당 최대 {0}명</value></data>
+  <data name="AccountManagementEmpty" xml:space="preserve"><value>아직 추가된 계정이 없습니다. 오른쪽 상단의 '추가'를 눌러 시작하세요.</value></data>
 </root>

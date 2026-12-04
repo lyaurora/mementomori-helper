@@ -826,4 +826,5 @@
   <data name="AllElements" xml:space="preserve"><value>すべて</value></data>
   <data name="SortDirectionToggle" xml:space="preserve"><value>昇順・降順を切替</value></data>
   <data name="MaxPerElementHint" xml:space="preserve"><value>各属性最大 {0} 体</value></data>
+  <data name="AccountManagementEmpty" xml:space="preserve"><value>アカウントがまだ登録されていません。右上の「追加」から追加できます。</value></data>
 </root>

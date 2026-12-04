@@ -19,34 +19,43 @@
             <MudButton Class="setting-save-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" Disabled="_accountDoingAction" OnClick="AddAccountClick">@ResourceStrings.Add</MudButton>
         </CardHeaderActions>
     </MudCardHeader>
-    <MudCardContent Class="pa-0">
-        <MudList T="AccountInfo" ReadOnly="true">
-            @foreach (var accountInfo in _accounts)
-            {
-                var funcs = AccountManager.Get(accountInfo.UserId).Funcs;
-                <MudListItem Value="accountInfo" Dense="true">
-                    <MudStack Row="true" Spacing="1" Class="account-row align-content-center align-center">
-                        @{
-                            var status = funcs.UserSyncData?.UserStatusDtoInfo;
-                            // Login state only; auto-login lives in the gear dialog (it read the same whether logged in or not).
-                            var state = funcs.LoginOk ? ResourceStrings.LoggedIn : ResourceStrings.NotLoggedIn;
-                        }
-                        @* Player name + avatar once synced; the saved account name is the fallback and the secondary line. *@
-                        <PlayerAvatar IconId="@(status?.MainCharacterIconId ?? 0)" Name="@(status?.Name ?? accountInfo.Name)" Size="32" />
-                        <div class="account-name">
-                            <span class="account-player" title="@(status?.Name ?? accountInfo.Name)">@(status?.Name ?? accountInfo.Name)</span>
-                            <span class="account-meta">@(status?.Name != null ? $"{accountInfo.Name} · " : "")<span class="account-state @(funcs.LoginOk ? "is-ok" : "is-off")">@state</span></span>
-                        </div>
-                        <MudSpacer/>
-                        <MudIconButton title="@ResourceStrings.Login" aria-label="@ResourceStrings.Login" Icon="@Icons.Material.Filled.Login" Disabled="_accountDoingAction" OnClick="() => LoginAccount(accountInfo.UserId)" Size="Size.Small"></MudIconButton>
-                        <MudIconButton title="@ResourceStrings.Exit" aria-label="@ResourceStrings.Exit" Icon="@Icons.Material.Filled.Logout" Disabled="_accountDoingAction" OnClick="() => LogoutAccount(accountInfo.UserId)" Size="Size.Small"></MudIconButton>
-                        <MudIconButton title="@ResourceStrings.Edit" aria-label="@ResourceStrings.Edit" Icon="@Icons.Material.Filled.Settings" Disabled="_accountDoingAction" OnClick="() => ShowAccountSetting(accountInfo.UserId)" Size="Size.Small"></MudIconButton>
-                        <MudIconButton title="@ResourceStrings.Delete" aria-label="@ResourceStrings.Delete" Class="account-delete" Icon="@Icons.Material.Outlined.Delete" Disabled="_accountDoingAction" OnClick="() => DeleteAccount(accountInfo.UserId)" Size="Size.Small"></MudIconButton>
-                    </MudStack>
-                </MudListItem>
-            }
-        </MudList>
-    </MudCardContent>
+    @if (_accounts.Count == 0)
+    {
+        <MudCardContent>
+            <MudText Class="setting-empty-hint">@ResourceStrings.AccountManagementEmpty</MudText>
+        </MudCardContent>
+    }
+    else
+    {
+        <MudCardContent Class="pa-0">
+            <MudList T="AccountInfo" ReadOnly="true">
+                @foreach (var accountInfo in _accounts)
+                {
+                    var funcs = AccountManager.Get(accountInfo.UserId).Funcs;
+                    <MudListItem Value="accountInfo" Dense="true">
+                        <MudStack Row="true" Spacing="1" Class="account-row align-content-center align-center">
+                            @{
+                                var status = funcs.UserSyncData?.UserStatusDtoInfo;
+                                // Login state only; auto-login lives in the gear dialog (it read the same whether logged in or not).
+                                var state = funcs.LoginOk ? ResourceStrings.LoggedIn : ResourceStrings.NotLoggedIn;
+                            }
+                            @* Player name + avatar once synced; the saved account name is the fallback and the secondary line. *@
+                            <PlayerAvatar IconId="@(status?.MainCharacterIconId ?? 0)" Name="@(status?.Name ?? accountInfo.Name)" Size="32" />
+                            <div class="account-name">
+                                <span class="account-player" title="@(status?.Name ?? accountInfo.Name)">@(status?.Name ?? accountInfo.Name)</span>
+                                <span class="account-meta">@(status?.Name != null ? $"{accountInfo.Name} · " : "")<span class="account-state @(funcs.LoginOk ? "is-ok" : "is-off")">@state</span></span>
+                            </div>
+                            <MudSpacer/>
+                            <MudIconButton title="@ResourceStrings.Login" aria-label="@ResourceStrings.Login" Icon="@Icons.Material.Filled.Login" Disabled="_accountDoingAction" OnClick="() => LoginAccount(accountInfo.UserId)" Size="Size.Small"></MudIconButton>
+                            <MudIconButton title="@ResourceStrings.Exit" aria-label="@ResourceStrings.Exit" Icon="@Icons.Material.Filled.Logout" Disabled="_accountDoingAction" OnClick="() => LogoutAccount(accountInfo.UserId)" Size="Size.Small"></MudIconButton>
+                            <MudIconButton title="@ResourceStrings.Edit" aria-label="@ResourceStrings.Edit" Icon="@Icons.Material.Filled.Settings" Disabled="_accountDoingAction" OnClick="() => ShowAccountSetting(accountInfo.UserId)" Size="Size.Small"></MudIconButton>
+                            <MudIconButton title="@ResourceStrings.Delete" aria-label="@ResourceStrings.Delete" Class="account-delete" Icon="@Icons.Material.Outlined.Delete" Disabled="_accountDoingAction" OnClick="() => DeleteAccount(accountInfo.UserId)" Size="Size.Small"></MudIconButton>
+                        </MudStack>
+                    </MudListItem>
+                }
+            </MudList>
+        </MudCardContent>
+    }
 </MudCard>
 <MudDialog Class="account-management-dialog" @bind-Visible="_addAccountDialog" Options="@(new DialogOptions {CloseButton = true, CloseOnEscapeKey = true, FullWidth = true, MaxWidth = MaxWidth.ExtraSmall})">
     <TitleContent>

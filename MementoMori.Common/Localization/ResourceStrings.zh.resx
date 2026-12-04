@@ -932,4 +932,5 @@
   <data name="AllElements" xml:space="preserve"><value>全部</value></data>
   <data name="SortDirectionToggle" xml:space="preserve"><value>切换升序/降序</value></data>
   <data name="MaxPerElementHint" xml:space="preserve"><value>每属性最多 {0} 名</value></data>
+  <data name="AccountManagementEmpty" xml:space="preserve"><value>尚未添加账号，点击右上角「添加」即可开始。</value></data>
 </root>

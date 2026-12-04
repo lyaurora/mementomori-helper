@@ -3316,5 +3316,6 @@ namespace MementoMori.Common.Localization {
         public static string AllElements => ResourceManager.GetString("AllElements", resourceCulture);
         public static string SortDirectionToggle => ResourceManager.GetString("SortDirectionToggle", resourceCulture);
         public static string MaxPerElementHint => ResourceManager.GetString("MaxPerElementHint", resourceCulture);
+        public static string AccountManagementEmpty => ResourceManager.GetString("AccountManagementEmpty", resourceCulture);
     }
 }
