@@ -933,4 +933,16 @@
   <data name="SortDirectionToggle" xml:space="preserve"><value>Toggle sort order</value></data>
   <data name="MaxPerElementHint" xml:space="preserve"><value>Max {0} per element</value></data>
   <data name="AccountManagementEmpty" xml:space="preserve"><value>No accounts added yet. Click Add in the top right to get started.</value></data>
+  <data name="StartupInitializing" xml:space="preserve"><value>Initializing...</value></data>
+  <data name="StartupConnecting" xml:space="preserve"><value>Connecting to server...</value></data>
+  <data name="StartupCheckingMaster" xml:space="preserve"><value>Checking game data catalog...</value></data>
+  <data name="StartupUpdatingMasterFormat" xml:space="preserve"><value>Updating game data ({0}/{1})...</value></data>
+  <data name="StartupLoadingMaster" xml:space="preserve"><value>Loading local game data...</value></data>
+  <data name="StartupOpeningUi" xml:space="preserve"><value>Preparing interface...</value></data>
+  <data name="StartupFailed" xml:space="preserve"><value>Startup failed</value></data>
+  <data name="StartupUsingCachedMaster" xml:space="preserve"><value>Update failed; continuing with cached data...</value></data>
+  <data name="StartupRetry" xml:space="preserve"><value>Retry</value></data>
+  <data name="StartupShowDetails" xml:space="preserve"><value>Show details</value></data>
+  <data name="StartupHideDetails" xml:space="preserve"><value>Hide details</value></data>
+  <data name="AppName" xml:space="preserve"><value>MementoMori Helper</value></data>
 </root>

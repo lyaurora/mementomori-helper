@@ -3317,5 +3317,17 @@ namespace MementoMori.Common.Localization {
         public static string SortDirectionToggle => ResourceManager.GetString("SortDirectionToggle", resourceCulture);
         public static string MaxPerElementHint => ResourceManager.GetString("MaxPerElementHint", resourceCulture);
         public static string AccountManagementEmpty => ResourceManager.GetString("AccountManagementEmpty", resourceCulture);
+        public static string StartupInitializing => ResourceManager.GetString("StartupInitializing", resourceCulture);
+        public static string StartupConnecting => ResourceManager.GetString("StartupConnecting", resourceCulture);
+        public static string StartupCheckingMaster => ResourceManager.GetString("StartupCheckingMaster", resourceCulture);
+        public static string StartupUpdatingMasterFormat => ResourceManager.GetString("StartupUpdatingMasterFormat", resourceCulture);
+        public static string StartupLoadingMaster => ResourceManager.GetString("StartupLoadingMaster", resourceCulture);
+        public static string StartupOpeningUi => ResourceManager.GetString("StartupOpeningUi", resourceCulture);
+        public static string StartupFailed => ResourceManager.GetString("StartupFailed", resourceCulture);
+        public static string StartupUsingCachedMaster => ResourceManager.GetString("StartupUsingCachedMaster", resourceCulture);
+        public static string StartupRetry => ResourceManager.GetString("StartupRetry", resourceCulture);
+        public static string StartupShowDetails => ResourceManager.GetString("StartupShowDetails", resourceCulture);
+        public static string StartupHideDetails => ResourceManager.GetString("StartupHideDetails", resourceCulture);
+        public static string AppName => ResourceManager.GetString("AppName", resourceCulture);
     }
 }

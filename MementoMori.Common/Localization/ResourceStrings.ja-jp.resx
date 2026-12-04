@@ -827,4 +827,16 @@
   <data name="SortDirectionToggle" xml:space="preserve"><value>昇順・降順を切替</value></data>
   <data name="MaxPerElementHint" xml:space="preserve"><value>各属性最大 {0} 体</value></data>
   <data name="AccountManagementEmpty" xml:space="preserve"><value>アカウントがまだ登録されていません。右上の「追加」から追加できます。</value></data>
+  <data name="StartupInitializing" xml:space="preserve"><value>初期化中…</value></data>
+  <data name="StartupConnecting" xml:space="preserve"><value>サーバーに接続中…</value></data>
+  <data name="StartupCheckingMaster" xml:space="preserve"><value>ゲームデータの更新を確認中…</value></data>
+  <data name="StartupUpdatingMasterFormat" xml:space="preserve"><value>ゲームデータを更新中（{0}/{1}）…</value></data>
+  <data name="StartupLoadingMaster" xml:space="preserve"><value>ゲームデータを読み込み中…</value></data>
+  <data name="StartupOpeningUi" xml:space="preserve"><value>画面を準備中…</value></data>
+  <data name="StartupFailed" xml:space="preserve"><value>起動に失敗しました</value></data>
+  <data name="StartupUsingCachedMaster" xml:space="preserve"><value>更新に失敗したため、ローカルキャッシュで起動します…</value></data>
+  <data name="StartupRetry" xml:space="preserve"><value>再試行</value></data>
+  <data name="StartupShowDetails" xml:space="preserve"><value>ログを表示</value></data>
+  <data name="StartupHideDetails" xml:space="preserve"><value>ログを閉じる</value></data>
+  <data name="AppName" xml:space="preserve"><value>MementoMori Helper</value></data>
 </root>

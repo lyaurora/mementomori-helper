@@ -933,4 +933,16 @@
   <data name="SortDirectionToggle" xml:space="preserve"><value>切換升序/降序</value></data>
   <data name="MaxPerElementHint" xml:space="preserve"><value>每屬性最多 {0} 名</value></data>
   <data name="AccountManagementEmpty" xml:space="preserve"><value>尚未新增帳號，點擊右上角「新增」即可開始。</value></data>
+  <data name="StartupInitializing" xml:space="preserve"><value>正在初始化…</value></data>
+  <data name="StartupConnecting" xml:space="preserve"><value>正在連線至伺服器…</value></data>
+  <data name="StartupCheckingMaster" xml:space="preserve"><value>正在檢查遊戲資料目錄…</value></data>
+  <data name="StartupUpdatingMasterFormat" xml:space="preserve"><value>正在更新遊戲資料（{0}/{1}）…</value></data>
+  <data name="StartupLoadingMaster" xml:space="preserve"><value>正在載入本機遊戲資料…</value></data>
+  <data name="StartupOpeningUi" xml:space="preserve"><value>正在進入主畫面…</value></data>
+  <data name="StartupFailed" xml:space="preserve"><value>啟動初始化失敗</value></data>
+  <data name="StartupUsingCachedMaster" xml:space="preserve"><value>更新失敗，正在使用本機快取資料繼續啟動…</value></data>
+  <data name="StartupRetry" xml:space="preserve"><value>重試</value></data>
+  <data name="StartupShowDetails" xml:space="preserve"><value>檢視日誌</value></data>
+  <data name="StartupHideDetails" xml:space="preserve"><value>收合日誌</value></data>
+  <data name="AppName" xml:space="preserve"><value>MementoMori 助手</value></data>
 </root>

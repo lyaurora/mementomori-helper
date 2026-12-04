@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#E89B54</color>
+    <color name="colorPrimaryDark">#131312</color>
+    <color name="colorAccent">#E89B54</color>
+    <color name="maui_splash_color">#131312</color>
+</resources>

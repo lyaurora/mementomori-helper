@@ -63,7 +63,9 @@ public class MainActivity : MauiAppCompatActivity, AndroidView.IOnApplyWindowIns
         base.OnConfigurationChanged(newConfig);
         if (_themeSync?.Mode is null or "system")
         {
-            ApplySystemBarTheme((newConfig.UiMode & UiMode.NightMask) == UiMode.NightYes);
+            var isDark = (newConfig.UiMode & UiMode.NightMask) == UiMode.NightYes;
+            _themeSync?.SyncSystemDarkMode(isDark);
+            ApplySystemBarTheme(isDark);
         }
     }
 
@@ -117,9 +119,24 @@ public class MainActivity : MauiAppCompatActivity, AndroidView.IOnApplyWindowIns
         var color = isDark ? DarkBgColor : LightBgColor;
         _contentRoot?.SetBackgroundColor(color);
 
+        if (Microsoft.Maui.Controls.Application.Current is { } mauiApp)
+        {
+            var targetTheme = _themeSync?.Mode switch
+            {
+                "light" => Microsoft.Maui.ApplicationModel.AppTheme.Light,
+                "dark" => Microsoft.Maui.ApplicationModel.AppTheme.Dark,
+                _ => Microsoft.Maui.ApplicationModel.AppTheme.Unspecified
+            };
+            if (mauiApp.UserAppTheme != targetTheme)
+            {
+                mauiApp.UserAppTheme = targetTheme;
+            }
+        }
+
         if (Window == null) return;
 
-        if (!OperatingSystem.IsAndroidVersionAtLeast(30))
+        // Android 15 (API 35) 起强制 edge-to-edge 并弃用系统栏底色；API 24-34 仍需显式同步状态栏/导航栏底色。
+        if (!OperatingSystem.IsAndroidVersionAtLeast(35))
         {
 #pragma warning disable CA1422, CS0618
             Window.SetStatusBarColor(color);

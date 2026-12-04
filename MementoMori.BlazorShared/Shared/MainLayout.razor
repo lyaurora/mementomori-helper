@@ -309,6 +309,7 @@
             }
             catch (JSException) { }
             if (_disposed) return;
+            PlatformThemeSync.NotifyUiReady();
             _themeReady = true;
             if (!_disposed) StateHasChanged();
         }

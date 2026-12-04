@@ -152,12 +152,12 @@ public partial class MementoNetworkManager : IDisposable
         }
     }
 
-    public async Task<bool> DownloadMasterCatalog(Action<string> log = null, CancellationToken cancellationToken = default)
+    public async Task<bool> DownloadMasterCatalog(Action<string>? log = null, CancellationToken cancellationToken = default, Action<int, int, string?>? progress = null)
     {
-        return (await DownloadMasterCatalogChanges(log, cancellationToken)).Count > 0;
+        return (await DownloadMasterCatalogChanges(log, cancellationToken, progress)).Count > 0;
     }
 
-    internal async Task<List<string>> DownloadMasterCatalogChanges(Action<string>? log = null, CancellationToken cancellationToken = default)
+    internal async Task<List<string>> DownloadMasterCatalogChanges(Action<string>? log = null, CancellationToken cancellationToken = default, Action<int, int, string?>? progress = null)
     {
         await MasterDownloadLock.WaitAsync(cancellationToken);
         var staged = new List<(string Name, string Temporary, string Target)>();
@@ -185,7 +185,7 @@ public partial class MementoNetworkManager : IDisposable
             var catalog = MessagePackSerializer.Deserialize<MasterBookCatalog>(catalogBytes);
             Directory.CreateDirectory("Master");
             HashSet<string> languages = ["TextResourceJaJpMB", "TextResourceZhTwMB", "TextResourceZhCnMB", "TextResourceEnUsMB", "TextResourceKoKrMB"];
-            var skipped = new List<string>();
+            var pending = new List<(string Name, MasterBookInfo Info, string Path)>();
             foreach (var (name, info) in catalog.MasterBookInfoMap)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -193,6 +193,15 @@ public partial class MementoNetworkManager : IDisposable
                 if (name.StartsWith("TextResource") && !languages.Contains(name)) continue;
                 var path = Path.Combine("Master", name);
                 if (File.Exists(path) && string.Equals(await CalcFileMd5(path, cancellationToken), info.Hash, StringComparison.OrdinalIgnoreCase)) continue;
+                pending.Add((name, info, path));
+            }
+            progress?.Invoke(0, pending.Count, null);
+            var skipped = new List<string>();
+            var completed = 0;
+            foreach (var (name, info, path) in pending)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                progress?.Invoke(completed, pending.Count, name);
                 log(string.Format(ResourceStrings.MasterUpdatingFile, name));
                 var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
                 try
@@ -211,7 +220,9 @@ public partial class MementoNetworkManager : IDisposable
                     skipped.Add(name);
                     if (staged.Remove((name, temporary, path)) && File.Exists(temporary)) File.Delete(temporary);
                 }
+                completed++;
             }
+            if (pending.Count > 0) progress?.Invoke(completed, pending.Count, null);
             // Publish only after every changed file has been downloaded; failed files keep their old version.
             cancellationToken.ThrowIfCancellationRequested();
             foreach (var (_, temporary, target) in staged) File.Move(temporary, target, true);

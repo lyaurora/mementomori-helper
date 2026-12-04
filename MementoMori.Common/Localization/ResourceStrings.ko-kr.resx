@@ -827,4 +827,16 @@
   <data name="SortDirectionToggle" xml:space="preserve"><value>정렬 순서 전환</value></data>
   <data name="MaxPerElementHint" xml:space="preserve"><value>속성당 최대 {0}명</value></data>
   <data name="AccountManagementEmpty" xml:space="preserve"><value>아직 추가된 계정이 없습니다. 오른쪽 상단의 '추가'를 눌러 시작하세요.</value></data>
+  <data name="StartupInitializing" xml:space="preserve"><value>초기화 중…</value></data>
+  <data name="StartupConnecting" xml:space="preserve"><value>서버에 연결 중…</value></data>
+  <data name="StartupCheckingMaster" xml:space="preserve"><value>게임 데이터 목록 확인 중…</value></data>
+  <data name="StartupUpdatingMasterFormat" xml:space="preserve"><value>게임 데이터 업데이트 중 ({0}/{1})…</value></data>
+  <data name="StartupLoadingMaster" xml:space="preserve"><value>게임 데이터 불러오는 중…</value></data>
+  <data name="StartupOpeningUi" xml:space="preserve"><value>화면을 준비하는 중…</value></data>
+  <data name="StartupFailed" xml:space="preserve"><value>시작 초기화 실패</value></data>
+  <data name="StartupUsingCachedMaster" xml:space="preserve"><value>업데이트에 실패하여 로컬 캐시 데이터로 계속 시작합니다…</value></data>
+  <data name="StartupRetry" xml:space="preserve"><value>다시 시도</value></data>
+  <data name="StartupShowDetails" xml:space="preserve"><value>로그 보기</value></data>
+  <data name="StartupHideDetails" xml:space="preserve"><value>로그 숨기기</value></data>
+  <data name="AppName" xml:space="preserve"><value>MementoMori Helper</value></data>
 </root>
