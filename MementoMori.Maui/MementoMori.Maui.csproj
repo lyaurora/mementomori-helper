@@ -70,7 +70,7 @@
 
     <ItemGroup>
         <!-- App Icon -->
-        <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\CHR_000041_00_em_001.svg" Color="#FFFFFF" />
+        <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appicon_shizu.png" Color="#F8F5F0" />
 
         <!-- Splash Screen -->
         <MauiSplashScreen Include="Resources\Splash\splash_icon.png" Color="#F3EEE7" BaseSize="96,96" />
