@@ -70,6 +70,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.RenderTree;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
+using ReactiveUI;
 using MudBlazor.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -125,7 +126,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("guild overview, player profile/friend/block APIs, BookSort automation, PathBase and platform theme sync", CheckGuildProfileBookSortAndPathBase),
     ("5.3.0 web-store dialog protocol", Check530Protocol),
     ("execution log clear action", CheckExecutionLogClear),
-    ("home stale refresh, single-flight dedup and logout timestamp reset", CheckHomeStaleRefresh)
+    ("home stale refresh, single-flight dedup and logout timestamp reset", CheckHomeStaleRefresh),
+    ("zero-account AccountManagement empty state, PlatformThemeSync UI ready and startup localization", CheckStartupAndAccountEmptyState)
 };
 var runDir = Directory.CreateTempSubdirectory("mementomori-checks-");
 var originalCwd = Directory.GetCurrentDirectory();
@@ -1222,10 +1224,99 @@ static async Task CheckMasterDownload()
                 : new ByteArrayContent(request.RequestUri.AbsolutePath.EndsWith("master-catalog") ? MessagePackSerializer.Serialize(catalog)
                     : request.RequestUri.AbsolutePath.EndsWith("TimeServerMB") ? valid : [0x90])
         }))));
-        await Throws<InvalidDataException>(() => network.DownloadMasterCatalog(_ => { }));
+        var progressEvents = new List<(int Done, int Total, string? Name)>();
+        await Throws<InvalidDataException>(() => network.DownloadMasterCatalog(_ => { }, progress: (done, total, name) => progressEvents.Add((done, total, name))));
+        Require(progressEvents.Count == 4
+            && progressEvents[0] == (0, 2, null)
+            && progressEvents[1].Done == 0 && progressEvents[1].Total == 2 && progressEvents[1].Name != null
+            && progressEvents[2].Done == 1 && progressEvents[2].Total == 2 && progressEvents[2].Name != null
+            && progressEvents[3] == (2, 2, null),
+            $"Unexpected master download progress events: {string.Join(", ", progressEvents)}");
         Require(File.ReadAllBytes("Master/TimeServerMB").SequenceEqual(valid), "A valid master file was not published next to a failed one");
         Require(!File.Exists("Master/ItemMB") && !Directory.EnumerateFiles("Master", "*.tmp").Any(), "A rejected download left data or temporary files");
         Require(!MementoNetworkManager.HasUsableMasterData(), "An incomplete master directory was accepted as usable");
+
+        // Up-to-date catalog with unsupported TextResource language: pending.Count == 0 emits (0, 0, null) and downloads nothing.
+        var upToDateCatalog = new MasterBookCatalog
+        {
+            MasterBookInfoMap = new()
+            {
+                ["TimeServerMB"] = new() { Hash = Convert.ToHexString(MD5.HashData(valid)) },
+                ["TextResourceFrFrMB"] = new() { Hash = "11111111111111111111111111111111" }
+            }
+        };
+        var upToDateDownloads = 0;
+        ReplaceClient(network, "_unityHttpClient", new HttpClient(new Handler((request, _) =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("vars.js"))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("var downloadApk = '/apps/mementomori_4.22.0.apk';") });
+            if (request.RequestUri.AbsolutePath.EndsWith("master-catalog"))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(MessagePackSerializer.Serialize(upToDateCatalog)) });
+            upToDateDownloads++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(valid) });
+        })));
+        var zeroEvents = new List<(int Done, int Total, string? Name)>();
+        Require(!await network.DownloadMasterCatalog(_ => { }, progress: (d, t, n) => zeroEvents.Add((d, t, n))),
+            "Up-to-date catalog reported changes");
+        Require(upToDateDownloads == 0 && zeroEvents.Count == 1 && zeroEvents[0] == (0, 0, null),
+            $"Expected single (0, 0, null) event with 0 downloads, got downloads={upToDateDownloads} events={string.Join(", ", zeroEvents)}");
+
+        // Pass-1 invalid filename must reject before any download or progress callback fires.
+        var badCatalog = new MasterBookCatalog
+        {
+            MasterBookInfoMap = new()
+            {
+                ["../EscapeMB"] = new() { Hash = "00000000000000000000000000000000" }
+            }
+        };
+        ReplaceClient(network, "_unityHttpClient", new HttpClient(new Handler((request, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = request.RequestUri!.AbsolutePath.EndsWith("vars.js")
+                ? new StringContent("var downloadApk = '/apps/mementomori_4.22.0.apk';")
+                : new ByteArrayContent(MessagePackSerializer.Serialize(badCatalog))
+        }))));
+        var badEvents = new List<(int Done, int Total, string? Name)>();
+        await Throws<InvalidDataException>(() => network.DownloadMasterCatalog(_ => { }, progress: (d, t, n) => badEvents.Add((d, t, n))));
+        Require(badEvents.Count == 0, "Invalid filename emitted progress before fast-fail");
+
+        // Mid-download cancellation must clean up temp files and release MasterDownloadLock for subsequent calls.
+        using var cancelCts = new CancellationTokenSource();
+        var cancelCatalog = new MasterBookCatalog
+        {
+            MasterBookInfoMap = new()
+            {
+                ["CharacterMB"] = new() { Hash = Convert.ToHexString(MD5.HashData(valid)) }
+            }
+        };
+        ReplaceClient(network, "_unityHttpClient", new HttpClient(new Handler((request, ct) =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("vars.js"))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("var downloadApk = '/apps/mementomori_4.22.0.apk';") });
+            if (request.RequestUri.AbsolutePath.EndsWith("master-catalog"))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(MessagePackSerializer.Serialize(cancelCatalog)) });
+            cancelCts.Cancel();
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        })));
+        await Throws<OperationCanceledException>(() => network.DownloadMasterCatalog(_ => { }, cancelCts.Token));
+        Require(!Directory.EnumerateFiles("Master", "*.tmp").Any(), "Cancelled download left temporary files");
+        // Verify lock was released by running an immediate follow-up up-to-date check.
+        ReplaceClient(network, "_unityHttpClient", new HttpClient(new Handler((request, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = request.RequestUri!.AbsolutePath.EndsWith("vars.js")
+                ? new StringContent("var downloadApk = '/apps/mementomori_4.22.0.apk';")
+                : new ByteArrayContent(MessagePackSerializer.Serialize(upToDateCatalog))
+        }))));
+        Require(!await network.DownloadMasterCatalog(_ => { }), "MasterDownloadLock remained locked after cancellation");
+
+        // Positive HasUsableMasterData(): once all 8 required master tables exist and parse cleanly, returns true.
+        var minimalRow = MessagePackSerializer.ConvertFromJson("""[{"Id":1}]""");
+        var minimalText = MessagePackSerializer.ConvertFromJson("""[{"Id":1,"StringKey":"k","Text":"v"}]""");
+        foreach (var table in new[] { "CharacterMB", "EquipmentMB", "ItemMB" })
+            await File.WriteAllBytesAsync(Path.Combine("Master", table), minimalRow);
+        foreach (var table in new[] { "TextResourceJaJpMB", "TextResourceZhTwMB", "TextResourceEnUsMB", "TextResourceKoKrMB" })
+            await File.WriteAllBytesAsync(Path.Combine("Master", table), minimalText);
+        Require(MementoNetworkManager.HasUsableMasterData(), "Complete valid master directory was rejected by HasUsableMasterData");
     }
     finally { Directory.SetCurrentDirectory(previousDirectory); directory.Delete(true); }
 }
@@ -1968,13 +2059,23 @@ static async Task CheckCoreAndUiFixes()
         "FormatRemaining(>=24h) dropped days");
 
     // 4. AccountManager: CurrentCulture updates TextResourceTable with 0 accounts, ChangeLanguage persists, DiscardTransientAccount cleans up
+    var prevDefaultCulture = CultureInfo.DefaultThreadCurrentCulture;
+    var prevDefaultUiCulture = CultureInfo.DefaultThreadCurrentUICulture;
     var langConfig = new Writable<GameConfig>(new());
     var langAuth = new Writable<AuthOption>(new() { Accounts = [new AccountInfo { UserId = 1 }] });
     var langMgr = Construct<AccountManager>(langAuth, langConfig, NullLogger<AccountManager>.Instance);
-    langMgr.ChangeLanguage("ja-JP");
-    Require(Masters.TextResourceTable.LanguageType == LanguageType.jaJP && langConfig.Value.Language == "ja-JP",
-        "AccountManager.ChangeLanguage did not update TextResourceTable with 0 accounts or persist language");
-    Require(langMgr.ResolveStartupCulture().Name == "ja-JP", "ResolveStartupCulture did not restore saved language");
+    try
+    {
+        langMgr.ChangeLanguage("ja-JP");
+        Require(Masters.TextResourceTable.LanguageType == LanguageType.jaJP && langConfig.Value.Language == "ja-JP",
+            "AccountManager.ChangeLanguage did not update TextResourceTable with 0 accounts or persist language");
+        Require(langMgr.ResolveStartupCulture().Name == "ja-JP", "ResolveStartupCulture did not restore saved language");
+    }
+    finally
+    {
+        CultureInfo.DefaultThreadCurrentCulture = prevDefaultCulture;
+        CultureInfo.DefaultThreadCurrentUICulture = prevDefaultUiCulture;
+    }
     var accDict = (ConcurrentDictionary<long, Account>)Field(langMgr, "_accounts").GetValue(langMgr)!;
     accDict[999] = new Account();
     langMgr.DiscardTransientAccount(999);
@@ -2688,6 +2789,222 @@ static async Task CheckHomeStaleRefresh()
     await funcs.Logout();
     Require(funcs.MypageUpdatedAt == default && funcs.MissionInfoUpdatedAt == default && funcs.BountyQuestUpdatedAt == default,
         "Logout did not reset Home freshness timestamps");
+}
+
+static async Task CheckStartupAndAccountEmptyState()
+{
+    // 1. PlatformThemeSync UI ready signal & system dark-mode sync lifecycle.
+    var sync = new PlatformThemeSync();
+    var readyCount = 0;
+    var themeEvents = new List<bool>();
+    sync.UiReady += () => readyCount++;
+    sync.ThemeChanged += isDark => themeEvents.Add(isDark);
+    Require(!sync.IsUiReady, "PlatformThemeSync should start not ready");
+    sync.NotifyUiReady();
+    Require(sync.IsUiReady && readyCount == 1, "NotifyUiReady did not signal readiness");
+    sync.ResetUiReady();
+    Require(!sync.IsUiReady, "ResetUiReady did not reset IsUiReady");
+    sync.NotifyUiReady();
+    Require(sync.IsUiReady && readyCount == 2, "Second NotifyUiReady did not fire after reset");
+    // System theme change while Mode=="system" must keep cached IsDark accurate so an explicit switch fires ThemeChanged.
+    sync.NotifyTheme("system", false);
+    Require(sync.IsDark == false && themeEvents.Count == 1, "Initial system light theme did not fire");
+    sync.SyncSystemDarkMode(true);
+    Require(sync.IsDark == true && themeEvents.Count == 1, "SyncSystemDarkMode should update IsDark without re-entering ThemeChanged");
+    sync.NotifyTheme("light", false);
+    Require(sync.IsDark == false && themeEvents.Count == 2 && themeEvents[^1] == false,
+        "Explicit light toggle after OS switch to dark was dropped due to stale cached IsDark");
+    // Duplicate same-mode/same-polarity call is deduplicated; switching mode ("light" -> "system") with same polarity still notifies host to update UserAppTheme.
+    sync.NotifyTheme("light", false);
+    Require(themeEvents.Count == 2, "Identical NotifyTheme call should be deduplicated");
+    sync.NotifyTheme("system", false);
+    Require(sync.Mode == "system" && themeEvents.Count == 3, "Mode-only transition did not notify host to sync UserAppTheme");
+
+    // 2. All new startup & empty-account localization keys must exist directly in EVERY satellite .resx (no English fallback).
+    var keys = new[]
+    {
+        "AccountManagementEmpty", "AppName", "StartupInitializing", "StartupConnecting",
+        "StartupCheckingMaster", "StartupUpdatingMasterFormat", "StartupLoadingMaster",
+        "StartupOpeningUi", "StartupFailed", "StartupUsingCachedMaster",
+        "StartupRetry", "StartupShowDetails", "StartupHideDetails"
+    };
+    foreach (var culture in new[]
+    {
+        CultureInfo.InvariantCulture,
+        CultureInfo.GetCultureInfo("zh"),
+        CultureInfo.GetCultureInfo("zh-Hant"),
+        CultureInfo.GetCultureInfo("ja-JP"),
+        CultureInfo.GetCultureInfo("ko-KR")
+    })
+    {
+        var set = MementoMori.Common.Localization.ResourceStrings.ResourceManager
+            .GetResourceSet(culture, createIfNotExists: true, tryParents: false);
+        Require(set != null, $"Missing satellite ResourceSet for culture '{culture.Name}'");
+        foreach (var key in keys)
+        {
+            var value = set!.GetString(key);
+            Require(!string.IsNullOrWhiteSpace(value), $"Missing key '{key}' in ResourceSet '{culture.Name}'");
+        }
+        var formatted = string.Format(culture, set!.GetString("StartupUpdatingMasterFormat")!, 3, 12);
+        Require(formatted.Contains('3') && formatted.Contains("12"),
+            $"Invalid StartupUpdatingMasterFormat placeholders in '{culture.Name}': {formatted}");
+    }
+
+    // 3. Zero-account AccountManagement renders empty hint instead of an empty MudList; with an account it renders the list.
+    var auth = new Writable<AuthOption>(new() { AuthUrl = "https://offline.invalid/api/", AppVersion = "5.3.0", Accounts = [] });
+    var config = new Writable<GameConfig>(new());
+    using var net0 = Construct<MementoNetworkManager>(auth, config, NullLogger<MementoNetworkManager>.Instance);
+    using var funcs0 = Construct<MementoMoriFuncs>(auth, config, NullLogger<MementoMoriFuncs>.Instance);
+    funcs0.NetworkManager = net0;
+    var manager = Construct<AccountManager>(auth, config, NullLogger<AccountManager>.Instance);
+    var accountMap = (ConcurrentDictionary<long, Account>)Field(manager, "_accounts").GetValue(manager)!;
+    accountMap[0] = new Account { Funcs = funcs0, NetworkManager = net0 };
+    var services = new ServiceCollection()
+        .AddSingleton<IWritableOptions<AuthOption>>(auth)
+        .AddSingleton<IWritableOptions<GameConfig>>(config)
+        .AddSingleton(manager)
+        .AddScoped<AccountSelection>()
+        .AddSingleton(Construct<MementoMori.WebUI.UI.AtlasManager>(config))
+        .AddSingleton<IJSRuntime, ChatJsStub>()
+        .AddSingleton<NavigationManager, ChatNavigation>()
+        .AddLogging()
+        .AddMudServices()
+        .BuildServiceProvider();
+    await using (services)
+    await using (var renderer = new HtmlRenderer(services, NullLoggerFactory.Instance))
+    {
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<MementoMori.BlazorShared.Components.Settings.AccountManagement>();
+            var emptyHtml = root.ToHtmlString();
+            Require(emptyHtml.Contains("setting-empty-hint"), "Zero-account AccountManagement did not render setting-empty-hint");
+            Require(WebUtility.HtmlDecode(emptyHtml).Contains(MementoMori.Common.Localization.ResourceStrings.AccountManagementEmpty),
+                "Zero-account AccountManagement did not render localized empty hint text");
+            Require(!emptyHtml.Contains("mud-list"), "Zero-account AccountManagement should not render an empty MudList");
+
+            // Live 0 -> 1 transition via AccountManager.AccountInfos change notification on the same component instance.
+            var sample = new AccountInfo { UserId = 42, Name = "Main" };
+            auth.Value.Accounts.Add(sample);
+            accountMap[42] = new Account { AccountInfo = sample, Funcs = funcs0, NetworkManager = net0 };
+            manager.RaisePropertyChanged(nameof(AccountManager.AccountInfos));
+            await Task.Yield();
+            var populatedHtml = root.ToHtmlString();
+            Require(populatedHtml.Contains("account-row") && populatedHtml.Contains("mud-list"),
+                "Live 0 -> 1 AccountManagement transition did not render account list");
+            Require(!populatedHtml.Contains("setting-empty-hint"),
+                "Live 0 -> 1 AccountManagement transition kept empty hint");
+
+            // Live 1 -> 0 transition restores empty-state hint without leaving an empty MudList.
+            auth.Value.Accounts.Clear();
+            accountMap.TryRemove(42, out _);
+            manager.RaisePropertyChanged(nameof(AccountManager.AccountInfos));
+            await Task.Yield();
+            var emptyAgainHtml = root.ToHtmlString();
+            Require(emptyAgainHtml.Contains("setting-empty-hint") && !emptyAgainHtml.Contains("mud-list"),
+                "Live 1 -> 0 AccountManagement transition did not restore empty-state hint");
+        });
+    }
+
+    // 4. Language normalization, Accept-Language auto-detection, explicit override precedence and WebUI HTML request filter.
+    var prevDefaultCulture = CultureInfo.DefaultThreadCurrentCulture;
+    var prevDefaultUiCulture = CultureInfo.DefaultThreadCurrentUICulture;
+    try
+    {
+        Require(AccountManager.NormalizeSupportedCulture(CultureInfo.InvariantCulture).Name == "en-US", "InvariantCulture did not normalize to en-US");
+        Require(AccountManager.NormalizeSupportedCulture(CultureInfo.GetCultureInfo("zh-Hans-CN")).Name == "zh-CN", "zh-Hans-CN did not normalize to zh-CN");
+        Require(AccountManager.NormalizeSupportedCulture(CultureInfo.GetCultureInfo("zh-Hans-HK")).Name == "zh-CN", "zh-Hans-HK did not respect Hans script");
+        Require(AccountManager.NormalizeSupportedCulture(CultureInfo.GetCultureInfo("zh-SG")).Name == "zh-CN", "zh-SG did not normalize to zh-CN");
+        Require(AccountManager.NormalizeSupportedCulture(CultureInfo.GetCultureInfo("zh-Hant-TW")).Name == "zh-TW", "zh-Hant-TW did not normalize to zh-TW");
+        Require(AccountManager.NormalizeSupportedCulture(CultureInfo.GetCultureInfo("zh-HK")).Name == "zh-TW", "zh-HK did not normalize to zh-TW");
+        Require(AccountManager.NormalizeSupportedCulture(CultureInfo.GetCultureInfo("zh-MO")).Name == "zh-TW", "zh-MO did not normalize to zh-TW");
+        Require(AccountManager.NormalizeSupportedCulture(CultureInfo.GetCultureInfo("ja")).Name == "ja-JP", "ja did not normalize to ja-JP");
+        Require(AccountManager.NormalizeSupportedCulture(CultureInfo.GetCultureInfo("ko")).Name == "ko-KR", "ko did not normalize to ko-KR");
+        Require(AccountManager.NormalizeSupportedCulture(CultureInfo.GetCultureInfo("en-GB")).Name == "en-US", "en-GB did not normalize to en-US");
+        Require(AccountManager.NormalizeSupportedCulture(CultureInfo.GetCultureInfo("fr-FR")).Name == "en-US", "Unsupported locale did not normalize to en-US");
+
+        // Canonical cultures must resolve their own localized strings (no cross-fallback mismatch between zh-CN and zh-TW).
+        Require(MementoMori.Common.Localization.ResourceStrings.ResourceManager.GetString("StartupFailed", CultureInfo.GetCultureInfo("zh-CN")) == "启动初始化失败",
+            "zh-CN did not resolve Simplified Chinese resources");
+        Require(MementoMori.Common.Localization.ResourceStrings.ResourceManager.GetString("StartupFailed", CultureInfo.GetCultureInfo("zh-TW")) == "啟動初始化失敗",
+            "zh-TW did not resolve Traditional Chinese resources");
+        Require(MementoMori.Common.Localization.ResourceStrings.ResourceManager.GetString("StartupFailed", CultureInfo.GetCultureInfo("ja-JP")) == "起動に失敗しました",
+            "ja-JP did not resolve Japanese resources");
+        Require(MementoMori.Common.Localization.ResourceStrings.ResourceManager.GetString("StartupFailed", CultureInfo.GetCultureInfo("ko-KR")) == "시작 초기화 실패",
+            "ko-KR did not resolve Korean resources");
+        Require(MementoMori.Common.Localization.ResourceStrings.ResourceManager.GetString("StartupFailed", CultureInfo.GetCultureInfo("en-US")) == "Startup failed",
+            "en-US did not resolve English resources");
+
+        // Accept-Language parsing: quality order, unsupported skip, q=0 exclusion, underscore normalization, fallback and empty/invalid ignore.
+        Require(AccountManager.ResolveAcceptLanguage("zh-CN,zh;q=0.9,en-US;q=0.8")?.Name == "zh-CN", "Standard Chinese Accept-Language failed");
+        Require(AccountManager.ResolveAcceptLanguage("en-US;q=0.5,zh-Hans-CN;q=0.9")?.Name == "zh-CN", "Higher-q zh-Hans-CN did not win");
+        Require(AccountManager.ResolveAcceptLanguage("fr-FR,fr;q=0.9,zh-HK;q=0.8,en;q=0.7")?.Name == "zh-TW", "Unsupported-first Accept-Language did not match zh-HK -> zh-TW");
+        Require(AccountManager.ResolveAcceptLanguage("zh-CN;q=0,ja_JP;q=0.8")?.Name == "ja-JP", "q=0 exclusion or underscore normalization failed");
+        Require(AccountManager.ResolveAcceptLanguage("fr-FR,de-DE;q=0.8")?.Name == "en-US", "Unsupported-only Accept-Language did not fall back to en-US");
+        Require(AccountManager.ResolveAcceptLanguage("") == null && AccountManager.ResolveAcceptLanguage("*") == null,
+            "Empty or wildcard-only Accept-Language should not override startup culture");
+
+        // Auto-detect applies in-memory when GameConfig.Language is unset, skips redundant reload, and yields to explicit ChangeLanguage (even if persistence fails).
+        var langCfg = new Writable<GameConfig>(new());
+        var langMgr = Construct<AccountManager>(auth, langCfg, NullLogger<AccountManager>.Instance);
+        langMgr.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+        Require(langMgr.TryApplyPreferredLanguage("zh-CN,zh;q=0.9") && langMgr.CurrentCulture.Name == "zh-CN",
+            "TryApplyPreferredLanguage did not apply browser language");
+        Require(string.IsNullOrEmpty(langCfg.Value.Language) && langCfg.Updates == 0,
+            "TryApplyPreferredLanguage must not mutate persisted GameConfig.Language");
+        Require(!langMgr.TryApplyPreferredLanguage("zh-Hans-CN"),
+            "Matching browser language should be a no-op");
+        langCfg.RejectUpdates = true;
+        langMgr.ChangeLanguage("ja");
+        Require(langMgr.CurrentCulture.Name == "ja-JP" && langMgr.HasExplicitLanguage,
+            "Explicit ChangeLanguage failed to normalize or mark explicit preference on read-only config");
+        Require(!langMgr.TryApplyPreferredLanguage("ko-KR,ko;q=0.9") && langMgr.CurrentCulture.Name == "ja-JP",
+            "Browser Accept-Language overrode explicit user language");
+
+        // Configured non-canonical GameConfig.Language normalizes on startup.
+        var nonCanonicalCfg = new Writable<GameConfig>(new() { Language = "zh-Hant-HK" });
+        var nonCanonicalMgr = Construct<AccountManager>(auth, nonCanonicalCfg, NullLogger<AccountManager>.Instance);
+        Require(nonCanonicalMgr.ResolveStartupCulture().Name == "zh-TW", "Configured zh-Hant-HK did not normalize to zh-TW");
+
+        // WebUI HTML document filter accepts page GETs and ignores healthz/asset-cache/_blazor/non-HTML/POST.
+        var isHtmlPageRequest = typeof(MementoMori.WebUI.Services.AssetCache).Assembly.GetType("Program")!
+            .GetMethod("IsHtmlPageRequest", BindingFlags.Static | BindingFlags.NonPublic)!;
+        bool IsHtmlPage(Microsoft.AspNetCore.Http.HttpRequest req) => (bool)isHtmlPageRequest.Invoke(null, [req])!;
+
+        var htmlReq = new Microsoft.AspNetCore.Http.DefaultHttpContext().Request;
+        htmlReq.Method = "GET";
+        htmlReq.Path = "/Settings";
+        htmlReq.Headers.Accept = "text/html,application/xhtml+xml";
+        Require(IsHtmlPage(htmlReq), "HTML page GET was rejected");
+
+        var healthReq = new Microsoft.AspNetCore.Http.DefaultHttpContext().Request;
+        healthReq.Method = "GET";
+        healthReq.Path = "/healthz";
+        healthReq.Headers.Accept = "text/html,*/*";
+        Require(!IsHtmlPage(healthReq), "/healthz should be excluded from browser language detection");
+
+        var blazorReq = new Microsoft.AspNetCore.Http.DefaultHttpContext().Request;
+        blazorReq.Method = "GET";
+        blazorReq.Path = "/_blazor";
+        blazorReq.Headers.Accept = "text/html";
+        Require(!IsHtmlPage(blazorReq), "/_blazor should be excluded from browser language detection");
+
+        var apiReq = new Microsoft.AspNetCore.Http.DefaultHttpContext().Request;
+        apiReq.Method = "GET";
+        apiReq.Path = "/";
+        apiReq.Headers.Accept = "application/json";
+        Require(!IsHtmlPage(apiReq), "Non-HTML Accept header should be excluded");
+
+        var postReq = new Microsoft.AspNetCore.Http.DefaultHttpContext().Request;
+        postReq.Method = "POST";
+        postReq.Path = "/";
+        postReq.Headers.Accept = "text/html";
+        Require(!IsHtmlPage(postReq), "POST request should be excluded");
+    }
+    finally
+    {
+        CultureInfo.DefaultThreadCurrentCulture = prevDefaultCulture;
+        CultureInfo.DefaultThreadCurrentUICulture = prevDefaultUiCulture;
+    }
 }
 
 static HttpResponseMessage MsgPackResponse<T>(T body)
