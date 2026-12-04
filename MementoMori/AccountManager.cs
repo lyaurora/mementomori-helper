@@ -21,16 +21,158 @@ public partial class AccountManager : ReactiveObject
     private readonly IWritableOptions<GameConfig> _gameConfig;
     private readonly ILogger<AccountManager> _logger;
     private readonly IServiceProvider _serviceProvider;
-    private CultureInfo _currentCulture;
+    private readonly object _cultureLock = new();
+    private volatile CultureInfo _currentCulture = CultureInfo.GetCultureInfo("en-US");
+    private volatile bool _hasExplicitLanguage;
     public IReadOnlyList<AccountInfo> AccountInfos => _authOption.Value.Accounts;
+
+    public bool HasExplicitLanguage => _hasExplicitLanguage || !string.IsNullOrWhiteSpace(_gameConfig?.Value?.Language);
 
     public CultureInfo CurrentCulture
     {
         get => _currentCulture;
-        set
+        set => SetCultureCore(value, skipIfSame: false);
+    }
+
+    public static CultureInfo? TryMatchSupportedCulture(CultureInfo? culture)
+    {
+        if (culture == null || string.IsNullOrEmpty(culture.Name)) return null;
+
+        var name = culture.Name;
+        if (culture.TwoLetterISOLanguageName.Equals("zh", StringComparison.OrdinalIgnoreCase))
         {
-            this.RaiseAndSetIfChanged(ref _currentCulture, value);
-            TextResourceTable.SetLanguageType(MementoNetworkManager.ParseLanguageType(value));
+            if (name.StartsWith("zh-Hans", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("zh-CHS", StringComparison.OrdinalIgnoreCase))
+                return CultureInfo.GetCultureInfo("zh-CN");
+
+            var isTraditional = name.StartsWith("zh-Hant", StringComparison.OrdinalIgnoreCase)
+                                || name.Equals("zh-TW", StringComparison.OrdinalIgnoreCase)
+                                || name.Equals("zh-HK", StringComparison.OrdinalIgnoreCase)
+                                || name.Equals("zh-MO", StringComparison.OrdinalIgnoreCase)
+                                || name.Equals("zh-CHT", StringComparison.OrdinalIgnoreCase);
+            return CultureInfo.GetCultureInfo(isTraditional ? "zh-TW" : "zh-CN");
+        }
+
+        return culture.TwoLetterISOLanguageName.ToLowerInvariant() switch
+        {
+            "ja" => CultureInfo.GetCultureInfo("ja-JP"),
+            "ko" => CultureInfo.GetCultureInfo("ko-KR"),
+            "en" => CultureInfo.GetCultureInfo("en-US"),
+            _ => null
+        };
+    }
+
+    public static CultureInfo NormalizeSupportedCulture(CultureInfo? culture) =>
+        TryMatchSupportedCulture(culture) ?? CultureInfo.GetCultureInfo("en-US");
+
+    public static CultureInfo? ResolveAcceptLanguage(string? acceptLanguageHeader)
+    {
+        if (string.IsNullOrWhiteSpace(acceptLanguageHeader)) return null;
+
+        var candidates = new List<(string Tag, double Quality, int Order)>();
+        var order = 0;
+        foreach (var rawSegment in acceptLanguageHeader.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = rawSegment.Split(';', StringSplitOptions.TrimEntries);
+            var tag = parts[0].Replace('_', '-');
+            if (string.IsNullOrWhiteSpace(tag) || tag == "*" || tag.Length > 35) continue;
+
+            var quality = 1.0;
+            var invalid = false;
+            for (var i = 1; i < parts.Length; i++)
+            {
+                var param = parts[i];
+                if (!param.StartsWith("q=", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!double.TryParse(param[2..], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out quality)
+                    || double.IsNaN(quality) || quality < 0 || quality > 1)
+                {
+                    invalid = true;
+                    break;
+                }
+            }
+            if (invalid || quality <= 0) continue;
+            candidates.Add((tag, quality, order++));
+        }
+
+        if (candidates.Count == 0) return null;
+
+        candidates.Sort((a, b) =>
+        {
+            var q = b.Quality.CompareTo(a.Quality);
+            return q != 0 ? q : a.Order.CompareTo(b.Order);
+        });
+
+        var sawValidTag = false;
+        foreach (var (tag, _, _) in candidates)
+        {
+            try
+            {
+                var parsed = CultureInfo.GetCultureInfo(tag);
+                sawValidTag = true;
+                var matched = TryMatchSupportedCulture(parsed);
+                if (matched != null) return matched;
+            }
+            catch (CultureNotFoundException)
+            {
+                // Ignore unknown/malformed language tags from client headers.
+            }
+        }
+
+        return sawValidTag ? CultureInfo.GetCultureInfo("en-US") : null;
+    }
+
+    public CultureInfo ResolveStartupCulture()
+    {
+        var configured = _gameConfig?.Value?.Language;
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            try { return NormalizeSupportedCulture(CultureInfo.GetCultureInfo(configured)); }
+            catch (CultureNotFoundException) { }
+        }
+
+        var systemCulture = !string.IsNullOrEmpty(CultureInfo.CurrentUICulture.Name)
+            ? CultureInfo.CurrentUICulture
+            : CultureInfo.CurrentCulture;
+        return NormalizeSupportedCulture(systemCulture);
+    }
+
+    public bool TryApplyPreferredLanguage(string? acceptLanguageHeader)
+    {
+        if (HasExplicitLanguage) return false;
+        var detected = ResolveAcceptLanguage(acceptLanguageHeader);
+        if (detected == null) return false;
+        return SetCultureCore(detected, skipIfSame: true, requireNoExplicitLanguage: true);
+    }
+
+    public void ChangeLanguage(string cultureName)
+    {
+        var normalized = NormalizeSupportedCulture(CultureInfo.GetCultureInfo(cultureName));
+        _hasExplicitLanguage = true;
+        try
+        {
+            _gameConfig.Update(cfg => cfg.Language = normalized.Name);
+        }
+        catch (Exception e)
+        {
+            _logger.LogWarning(e, "Failed to persist language setting {Language}", normalized.Name);
+        }
+
+        CurrentCulture = normalized;
+    }
+
+    private bool SetCultureCore(CultureInfo value, bool skipIfSame, bool requireNoExplicitLanguage = false)
+    {
+        var normalized = NormalizeSupportedCulture(value);
+        bool changed;
+        lock (_cultureLock)
+        {
+            if (requireNoExplicitLanguage && HasExplicitLanguage) return false;
+            if (skipIfSame && string.Equals(_currentCulture.Name, normalized.Name, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            changed = !Equals(_currentCulture, normalized);
+            _currentCulture = normalized;
+            TextResourceTable.SetLanguageType(MementoNetworkManager.ParseLanguageType(normalized));
             try
             {
                 TextResourceTable.Load();
@@ -41,41 +183,20 @@ public partial class AccountManager : ReactiveObject
             }
             catch (Exception e)
             {
-                _logger.LogWarning(e, "Failed to reload text resources for {Culture}", value.Name);
+                _logger.LogWarning(e, "Failed to reload text resources for {Culture}", normalized.Name);
             }
 
             foreach (var account in _accounts.Values)
             {
-                account.NetworkManager.SetCultureInfo(value, reloadAllMasters: false);
+                account.NetworkManager.SetCultureInfo(normalized, reloadAllMasters: false);
             }
 
-            CultureInfo.DefaultThreadCurrentCulture = value;
-            CultureInfo.DefaultThreadCurrentUICulture = value;
+            CultureInfo.DefaultThreadCurrentCulture = normalized;
+            CultureInfo.DefaultThreadCurrentUICulture = normalized;
         }
-    }
 
-    public CultureInfo ResolveStartupCulture()
-    {
-        var configured = _gameConfig?.Value?.Language;
-        if (!string.IsNullOrWhiteSpace(configured))
-        {
-            try { return CultureInfo.GetCultureInfo(configured); }
-            catch (CultureNotFoundException) { }
-        }
-        return CultureInfo.CurrentCulture;
-    }
-
-    public void ChangeLanguage(string cultureName)
-    {
-        CurrentCulture = new CultureInfo(cultureName);
-        try
-        {
-            _gameConfig.Update(cfg => cfg.Language = cultureName);
-        }
-        catch (Exception e)
-        {
-            _logger.LogWarning(e, "Failed to persist language setting {Language}", cultureName);
-        }
+        if (changed) this.RaisePropertyChanged(nameof(CurrentCulture));
+        return true;
     }
 
     public void DiscardTransientAccount(long userId)

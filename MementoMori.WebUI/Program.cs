@@ -130,6 +130,27 @@ internal class Program
         app.UseStaticFiles();
         app.MapStaticAssets();
         app.UseAntiforgery();
+        app.Use(async (context, next) =>
+        {
+            if (IsHtmlPageRequest(context.Request))
+            {
+                var accountManager = context.RequestServices.GetRequiredService<AccountManager>();
+                if (!accountManager.HasExplicitLanguage
+                    && context.Request.Headers.TryGetValue("Accept-Language", out var acceptLanguage))
+                {
+                    accountManager.TryApplyPreferredLanguage(acceptLanguage.ToString());
+                }
+
+                // Ensure SSR prerendering on this request sees the active culture even if a host pinned ExecutionContext culture.
+                var activeCulture = accountManager.CurrentCulture;
+                if (!string.Equals(CultureInfo.CurrentCulture.Name, activeCulture.Name, StringComparison.OrdinalIgnoreCase))
+                    CultureInfo.CurrentCulture = activeCulture;
+                if (!string.Equals(CultureInfo.CurrentUICulture.Name, activeCulture.Name, StringComparison.OrdinalIgnoreCase))
+                    CultureInfo.CurrentUICulture = activeCulture;
+            }
+
+            await next();
+        });
         app.MapAssetCache(configDirectory, pathBase);
         app.MapGet("/healthz", () => Results.Ok(new { status = "ready" }));
         app.MapRazorComponents<App>()
@@ -144,6 +165,14 @@ internal class Program
         app.Run();
     }
 
+    internal static bool IsHtmlPageRequest(HttpRequest request) =>
+        HttpMethods.IsGet(request.Method)
+        && !request.Path.StartsWithSegments("/healthz")
+        && !request.Path.StartsWithSegments("/asset-cache")
+        && !request.Path.StartsWithSegments("/_blazor")
+        && !request.Path.StartsWithSegments("/_framework")
+        && request.Headers.Accept.Any(v => v?.Contains("text/html", StringComparison.OrdinalIgnoreCase) == true);
+
     internal static string NormalizePathBase(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return "";
@@ -156,9 +185,9 @@ internal class Program
         var accountManager = sp.GetRequiredService<AccountManager>();
         var logger = sp.GetRequiredService<ILogger<Program>>();
         var networkManager = sp.GetRequiredService<MementoNetworkManager>();
-        accountManager.MigrateToAccountArray();
         var startupCulture = accountManager.ResolveStartupCulture();
         accountManager.CurrentCulture = startupCulture;
+        accountManager.MigrateToAccountArray();
         try
         {
             await networkManager.Initialize();
