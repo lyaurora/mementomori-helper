@@ -2820,10 +2820,12 @@ static async Task CheckStartupAndAccountEmptyState()
     sync.NotifyTheme("system", false);
     Require(sync.Mode == "system" && themeEvents.Count == 3, "Mode-only transition did not notify host to sync UserAppTheme");
 
-    // 2. All new startup & empty-account localization keys must exist directly in EVERY satellite .resx (no English fallback).
+    // 2. All new startup & empty-account & keep-alive localization keys must exist directly in EVERY satellite .resx (no English fallback).
     var keys = new[]
     {
-        "AccountManagementEmpty", "AppName", "StartupInitializing", "StartupConnecting",
+        "AccountManagementEmpty", "AppName", "GameAssistant",
+        "AndroidKeepAliveTitle", "AndroidKeepAliveText", "AndroidKeepAliveStop",
+        "StartupInitializing", "StartupConnecting",
         "StartupCheckingMaster", "StartupUpdatingMasterFormat", "StartupLoadingMaster",
         "StartupOpeningUi", "StartupFailed", "StartupUsingCachedMaster",
         "StartupRetry", "StartupShowDetails", "StartupHideDetails"
@@ -2999,6 +3001,69 @@ static async Task CheckStartupAndAccountEmptyState()
         postReq.Path = "/";
         postReq.Headers.Accept = "text/html";
         Require(!IsHtmlPage(postReq), "POST request should be excluded");
+
+        // 5. PlayerInfoDialog CopyPlayerId prefers optional IPlatformClipboard (Android/MAUI) and falls back to JS clipboard / info snackbar.
+        var copyMethod = typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog)
+            .GetMethod("CopyPlayerId", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var jsCalls = new List<(string Id, object?[]? Args)>();
+        var recordingJs = new RecordingJsRuntime((id, args) => jsCalls.Add((id, args)));
+        var nativeCopied = new List<string>();
+        var nativeClipboard = new StubPlatformClipboard(text => { nativeCopied.Add(text); return true; });
+        var failingClipboard = new StubPlatformClipboard(_ => false);
+        using var mauiSp = new ServiceCollection()
+            .AddSingleton<MementoMori.BlazorShared.IPlatformClipboard>(nativeClipboard)
+            .AddSingleton<NavigationManager, ChatNavigation>()
+            .AddMudServices()
+            .BuildServiceProvider();
+        using var fallbackSp = new ServiceCollection()
+            .AddSingleton<MementoMori.BlazorShared.IPlatformClipboard>(failingClipboard)
+            .AddSingleton<NavigationManager, ChatNavigation>()
+            .AddMudServices()
+            .BuildServiceProvider();
+        using var webSp = new ServiceCollection()
+            .AddSingleton<NavigationManager, ChatNavigation>()
+            .AddMudServices()
+            .BuildServiceProvider();
+
+        using var dialogNative = new MementoMori.BlazorShared.Components.PlayerInfoDialog { PlayerId = 123456 };
+        typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog).GetProperty("JS", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(dialogNative, recordingJs);
+        typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog).GetProperty("Services", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(dialogNative, mauiSp);
+        typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog).GetProperty("Snackbar", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(dialogNative, mauiSp.GetRequiredService<MudBlazor.ISnackbar>());
+        await (Task)copyMethod.Invoke(dialogNative, null)!;
+        Require(nativeCopied.SequenceEqual(["123456"]) && jsCalls.Count == 0,
+            "PlayerInfoDialog did not prefer IPlatformClipboard when available");
+
+        using var dialogFallback = new MementoMori.BlazorShared.Components.PlayerInfoDialog { PlayerId = 246810 };
+        typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog).GetProperty("JS", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(dialogFallback, recordingJs);
+        typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog).GetProperty("Services", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(dialogFallback, fallbackSp);
+        typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog).GetProperty("Snackbar", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(dialogFallback, fallbackSp.GetRequiredService<MudBlazor.ISnackbar>());
+        await (Task)copyMethod.Invoke(dialogFallback, null)!;
+        Require(jsCalls.Count == 1
+                && jsCalls[0].Id == "navigator.clipboard.writeText"
+                && jsCalls[0].Args is ["246810"],
+            "PlayerInfoDialog did not fall back to JS clipboard when IPlatformClipboard returned false");
+
+        jsCalls.Clear();
+        using var dialogWeb = new MementoMori.BlazorShared.Components.PlayerInfoDialog { PlayerId = 654321 };
+        typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog).GetProperty("JS", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(dialogWeb, recordingJs);
+        typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog).GetProperty("Services", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(dialogWeb, webSp);
+        typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog).GetProperty("Snackbar", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(dialogWeb, webSp.GetRequiredService<MudBlazor.ISnackbar>());
+        await (Task)copyMethod.Invoke(dialogWeb, null)!;
+        Require(jsCalls.Count == 1
+                && jsCalls[0].Id == "navigator.clipboard.writeText"
+                && jsCalls[0].Args is ["654321"],
+            "PlayerInfoDialog did not fall back to JS clipboard with exact ID when IPlatformClipboard is absent");
+
+        var throwingJs = new RecordingJsRuntime((_, _) => throw new JSException("NotAllowedError"));
+        using var dialogJsError = new MementoMori.BlazorShared.Components.PlayerInfoDialog { PlayerId = 999001 };
+        var errorSnackbar = webSp.GetRequiredService<MudBlazor.ISnackbar>();
+        errorSnackbar.Clear();
+        typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog).GetProperty("JS", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(dialogJsError, throwingJs);
+        typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog).GetProperty("Services", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(dialogJsError, webSp);
+        typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog).GetProperty("Snackbar", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(dialogJsError, errorSnackbar);
+        await (Task)copyMethod.Invoke(dialogJsError, null)!;
+        Require(errorSnackbar.ShownSnackbars.Any(s => s.Message == "999001" && s.Severity == MudBlazor.Severity.Info),
+            "PlayerInfoDialog did not show info snackbar fallback when JS clipboard threw JSException");
     }
     finally
     {
@@ -3134,4 +3199,21 @@ sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpRespon
 sealed class TestHttpClientFactory(Func<HttpClient> create) : IHttpClientFactory
 {
     public HttpClient CreateClient(string name) => create();
+}
+
+sealed class StubPlatformClipboard(Func<string, bool> onCopy) : MementoMori.BlazorShared.IPlatformClipboard
+{
+    public Task<bool> TryCopyTextAsync(string text) => Task.FromResult(onCopy(text));
+}
+
+sealed class RecordingJsRuntime(Action<string, object?[]?> onInvoke) : IJSRuntime
+{
+    public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
+    {
+        onInvoke(identifier, args);
+        return ValueTask.FromResult(default(TValue)!);
+    }
+
+    public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+        InvokeAsync<TValue>(identifier, args);
 }

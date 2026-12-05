@@ -11,6 +11,7 @@
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
+@inject IServiceProvider Services
 @inject MementoMori.WebUI.UI.AtlasManager Atlas
 @implements IDisposable
 
@@ -599,16 +600,23 @@
 
     private async Task CopyPlayerId()
     {
+        var idText = PlayerId.ToString();
         try
         {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", PlayerId.ToString());
+            if (Services?.GetService(typeof(IPlatformClipboard)) is IPlatformClipboard clipboard
+                && await clipboard.TryCopyTextAsync(idText))
+            {
+                Snackbar.Add(ResourceStrings.PlayerProfileIdCopied, Severity.Success);
+                return;
+            }
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", idText);
             Snackbar.Add(ResourceStrings.PlayerProfileIdCopied, Severity.Success);
         }
         catch (JSDisconnectedException) { }
         catch (OperationCanceledException) { }
         catch (JSException)
         {
-            Snackbar.Add(PlayerId.ToString(), Severity.Info);
+            Snackbar.Add(idText, Severity.Info);
         }
     }
 
