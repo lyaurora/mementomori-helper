@@ -233,14 +233,27 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          $displayVersion = $env:RELEASE_TAG -replace '^v', ''
+          $displayVersion = ($env:RELEASE_TAG ?? '').Trim() -replace '^v', ''
+          if ($displayVersion -notmatch '^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$') {
+            throw "Invalid release version for Android versionCode (expected X.Y.Z or X.Y.Z-prerelease): $displayVersion"
+          }
+          $major = [int]$Matches[1]
+          $minor = [int]$Matches[2]
+          $patch = [int]$Matches[3]
+          if ($major -gt 210 -or $minor -ge 100 -or $patch -ge 100) {
+            throw "Release version component out of range for Android versionCode (max 210.99.99): $displayVersion"
+          }
+          $isPrerelease = -not [string]::IsNullOrEmpty($Matches[4])
+          $offset = if ($isPrerelease) { (([int]$env:BUILD_NUMBER - 1) % 998) + 1 } else { 999 }
+          $versionCode = ($major * 10000000) + ($minor * 100000) + ($patch * 1000) + $offset
+          Write-Host "Publishing Android $displayVersion (versionCode=$versionCode)"
           dotnet publish MementoMori.Maui/MementoMori.Maui.csproj `
             -c Release `
             -f net10.0-android `
             -p:AndroidSigningStorePass=env:KEYSTORE_PASSWORD `
             -p:AndroidSigningKeyPass=env:KEYSTORE_PASSWORD `
-            -p:ApplicationDisplayVersion=$displayVersion `
-            -p:ApplicationVersion=$env:BUILD_NUMBER `
+            -p:ApplicationDisplayVersion="$displayVersion" `
+            -p:ApplicationVersion=$versionCode `
             -o publish-android
           $signed = Get-ChildItem -Path publish-android -Filter '*-Signed.apk' | Select-Object -First 1
           if (-not $signed) { throw 'Signed APK not found in publish-android.' }

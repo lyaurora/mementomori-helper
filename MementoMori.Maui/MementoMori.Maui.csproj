@@ -22,7 +22,7 @@
         <MauiVersion>10.0.130</MauiVersion>
 
         <!-- Display name -->
-        <ApplicationTitle>MementoMori.Maui</ApplicationTitle>
+        <ApplicationTitle>MementoMori Helper</ApplicationTitle>
 
         <!-- App Identifier -->
         <ApplicationId>io.github.lyaurora.mementomorihelper</ApplicationId>
@@ -40,31 +40,26 @@
         <AndroidSigningKeyStore>mementomori-helper.keystore</AndroidSigningKeyStore>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net10.0-android|AnyCPU'">
+    <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)'=='Release|net10.0-android'">
       <AndroidPackageFormat>apk</AndroidPackageFormat>
       <AndroidCreatePackagePerAbi>False</AndroidCreatePackagePerAbi>
+      <RuntimeIdentifiers>android-arm64;android-arm</RuntimeIdentifiers>
       <AndroidKeyStore>True</AndroidKeyStore>
       <AndroidSigningKeyAlias>mementomori-helper</AndroidSigningKeyAlias>
       <AndroidEnableMultiDex>True</AndroidEnableMultiDex>
-      <ApplicationId>io.github.lyaurora.mementomorihelper</ApplicationId>
-      <ApplicationTitle>MementoMori Helper</ApplicationTitle>
-      <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
-      <ApplicationVersion>1</ApplicationVersion>
       <ApplicationIdGuid>2D38D223-E62A-4F86-A7B7-5CF396E98D20</ApplicationIdGuid>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-android|AnyCPU'">
+    <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)'=='Debug|net10.0-android'">
       <EmbedAssembliesIntoApk>True</EmbedAssembliesIntoApk>
       <AndroidCreatePackagePerAbi>False</AndroidCreatePackagePerAbi>
       <AndroidKeyStore>True</AndroidKeyStore>
       <AndroidSigningKeyAlias>mementomori-helper</AndroidSigningKeyAlias>
       <AndroidEnableMultiDex>True</AndroidEnableMultiDex>
-      <ApplicationTitle>MementoMori Helper</ApplicationTitle>
       <ApplicationIdGuid>2D38D223-E62A-4F86-A7B7-5CF396E98D20</ApplicationIdGuid>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-ios|AnyCPU'">
-      <ApplicationTitle>MementoMori Helper</ApplicationTitle>
+    <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)'=='Debug|net10.0-ios'">
       <ApplicationIdGuid>2D38D223-E62A-4F86-A7B7-5CF396E98D20</ApplicationIdGuid>
     </PropertyGroup>
 
@@ -77,9 +72,6 @@
 
         <!-- Images -->
         <MauiImage Include="Resources\Images\*" />
-
-        <!-- Custom Fonts -->
-        <MauiFont Include="Resources\Fonts\*" />
 
         <!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
         <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
@@ -95,11 +87,10 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
-        <PackageReference Include="Microsoft.Maui.Controls.Compatibility" Version="$(MauiVersion)" />
         <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
         <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.15" />
         <PackageReference Include="Quartz" Version="3.22.11" />
-        <PackageReference Include="Quartz.AspNetCore" Version="3.22.11" />
+        <PackageReference Include="Quartz.Extensions.DependencyInjection" Version="3.22.11" />
         <PackageReference Include="Injectio" Version="4.1.0" PrivateAssets="all" />
     </ItemGroup>
 

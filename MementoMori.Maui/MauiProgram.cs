@@ -15,8 +15,7 @@ namespace MementoMori.Maui
         {
             var builder = MauiApp.CreateBuilder();
             builder
-                .UseMauiApp<App>()
-                .ConfigureFonts(fonts => { fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular"); });
+                .UseMauiApp<App>();
 
             Directory.SetCurrentDirectory(FileSystem.Current.AppDataDirectory);
             IFileProvider fileProvider = new PhysicalFileProvider(FileSystem.Current.AppDataDirectory);

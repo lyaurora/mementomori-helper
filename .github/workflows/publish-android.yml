@@ -6,7 +6,7 @@ on:
       version:
         description: Android display version
         required: true
-        default: 1.15.0
+        default: 1.16.4
 
 permissions:
   contents: read
@@ -41,13 +41,27 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
+          $displayVersion = ($env:DISPLAY_VERSION ?? '').Trim() -replace '^v', ''
+          if ($displayVersion -notmatch '^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$') {
+            throw "Invalid version for Android versionCode (expected X.Y.Z or X.Y.Z-prerelease): $displayVersion"
+          }
+          $major = [int]$Matches[1]
+          $minor = [int]$Matches[2]
+          $patch = [int]$Matches[3]
+          if ($major -gt 210 -or $minor -ge 100 -or $patch -ge 100) {
+            throw "Version component out of range for Android versionCode (max 210.99.99): $displayVersion"
+          }
+          # Manual builds occupy offsets 1..998 (wraps after 998 workflow runs), strictly below tagged releases (+999).
+          $runOffset = (([int]$env:BUILD_NUMBER - 1) % 998) + 1
+          $versionCode = ($major * 10000000) + ($minor * 100000) + ($patch * 1000) + $runOffset
+          Write-Host "Publishing Android $displayVersion (versionCode=$versionCode)"
           dotnet publish MementoMori.Maui/MementoMori.Maui.csproj `
             -c Release `
             -f net10.0-android `
             -p:AndroidSigningStorePass=env:KEYSTORE_PASSWORD `
             -p:AndroidSigningKeyPass=env:KEYSTORE_PASSWORD `
-            -p:ApplicationDisplayVersion=$env:DISPLAY_VERSION `
-            -p:ApplicationVersion=$env:BUILD_NUMBER `
+            -p:ApplicationDisplayVersion="$displayVersion" `
+            -p:ApplicationVersion=$versionCode `
             -o publish-android
           $signed = Get-ChildItem -Path publish-android -Filter '*-Signed.apk' | Select-Object -First 1
           if (-not $signed) { throw 'Signed APK not found in publish-android.' }
