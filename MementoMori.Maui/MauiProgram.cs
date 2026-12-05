@@ -49,7 +49,6 @@ namespace MementoMori.Maui
                 q.AddTrigger(t => t.ForJob(key).WithIdentity(nameof(AutoLoginJob))
                     .StartNow().WithSimpleSchedule(s => s.WithIntervalInMinutes(1).RepeatForever()));
             });
-            builder.Services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
 #if DEBUG
             builder.Services.AddBlazorWebViewDeveloperTools();
             builder.Logging.AddDebug();

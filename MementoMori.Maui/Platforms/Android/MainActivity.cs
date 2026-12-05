@@ -1,9 +1,13 @@
-﻿using Android.App;
+﻿using System.ComponentModel;
+using Android.App;
 using Android.Content;
 using Android.Content.PM;
 using Android.Content.Res;
 using Android.OS;
+using Android.Runtime;
 using Android.Views;
+using AndroidX.Activity;
+using AndroidX.Core.View;
 using MementoMori.BlazorShared.UI;
 using AndroidColor = Android.Graphics.Color;
 using AndroidView = Android.Views.View;
@@ -14,47 +18,107 @@ namespace MementoMori.Maui;
     Theme = "@style/Maui.SplashTheme",
     MainLauncher = true,
     LaunchMode = LaunchMode.SingleTop,
+    WindowSoftInputMode = SoftInput.AdjustResize,
     ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public class MainActivity : MauiAppCompatActivity, AndroidView.IOnApplyWindowInsetsListener
 {
     private const int RequestPostNotifications = 1002;
     private static readonly AndroidColor LightBgColor = AndroidColor.Rgb(0xF3, 0xEE, 0xE7);
     private static readonly AndroidColor DarkBgColor = AndroidColor.Rgb(0x13, 0x13, 0x12);
+    private static WeakReference<MainActivity>? _currentActivity;
 
     private AndroidView? _contentRoot;
     private PlatformThemeSync? _themeSync;
+    private AccountManager? _accountManager;
+    private BackPressedCallback? _backCallback;
+    private bool _notificationPermissionGranted;
+
+    internal static void FinishCurrentTask()
+    {
+        if (Volatile.Read(ref _currentActivity) is not { } weak || !weak.TryGetTarget(out var activity)) return;
+        if (activity.IsFinishing || activity.IsDestroyed) return;
+
+        activity.RunOnUiThread(() =>
+        {
+            if (activity.IsFinishing || activity.IsDestroyed) return;
+            activity.FinishAndRemoveTask();
+        });
+    }
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        Volatile.Write(ref _currentActivity, new WeakReference<MainActivity>(this));
+        KeepAliveService.BeginNewSession();
+
+        _backCallback = new BackPressedCallback(this);
+        OnBackPressedDispatcher.AddCallback(this, _backCallback);
 
         _contentRoot = FindViewById(Android.Resource.Id.Content);
         if (_contentRoot != null)
         {
             // Android 15 (API 35) 强制 edge-to-edge：把系统栏避让加在外层内容容器而非 WebView 本身，
-            // 避免 Chromium 忽略 WebView padding 导致的点击坐标偏移。
+            // 避免 Chromium 忽略 WebView padding 导致的点击坐标偏移，并消费 Insets 防止 MAUI 子布局二次避让。
             _contentRoot.SetOnApplyWindowInsetsListener(this);
             _contentRoot.RequestApplyInsets();
         }
 
+        var savedMode = App.ReadSavedThemeMode();
         _themeSync = IPlatformApplication.Current?.Services.GetService<PlatformThemeSync>();
         if (_themeSync != null)
         {
+            if (_themeSync.IsDark is null)
+            {
+                _themeSync.NotifyTheme(savedMode, ResolveIsDark(savedMode));
+            }
+            else if (_themeSync.Mode == "system")
+            {
+                _themeSync.SyncSystemDarkMode(IsSystemDarkMode());
+            }
             _themeSync.ThemeChanged += OnThemeChanged;
-            ApplySystemBarTheme(_themeSync.IsDark ?? IsSystemDarkMode());
+            ApplySystemBarTheme(ResolveIsDark(_themeSync.Mode));
         }
         else
         {
-            ApplySystemBarTheme(IsSystemDarkMode());
+            ApplySystemBarTheme(ResolveIsDark(savedMode));
         }
 
+        _accountManager = IPlatformApplication.Current?.Services.GetService<AccountManager>();
+        if (_accountManager != null)
+        {
+            _accountManager.PropertyChanged += OnAccountManagerPropertyChanged;
+        }
+
+        _notificationPermissionGranted = HasNotificationPermission();
         EnsureNotificationPermission();
         StartKeepAliveService();
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        var grantedNow = HasNotificationPermission();
+        var wasGranted = _notificationPermissionGranted;
+        _notificationPermissionGranted = grantedNow;
+        if (grantedNow && !wasGranted)
+        {
+            if (!KeepAliveService.RefreshActiveNotification())
+            {
+                StartKeepAliveService();
+            }
+        }
     }
 
     protected override void OnDestroy()
     {
         if (_themeSync != null) _themeSync.ThemeChanged -= OnThemeChanged;
+        if (_accountManager != null) _accountManager.PropertyChanged -= OnAccountManagerPropertyChanged;
+        if (Volatile.Read(ref _currentActivity) is { } weak
+            && weak.TryGetTarget(out var current)
+            && ReferenceEquals(current, this))
+        {
+            Volatile.Write(ref _currentActivity, null);
+        }
         base.OnDestroy();
     }
 
@@ -69,69 +133,81 @@ public class MainActivity : MauiAppCompatActivity, AndroidView.IOnApplyWindowIns
         }
     }
 
-    public WindowInsets? OnApplyWindowInsets(AndroidView? v, WindowInsets? insets)
+    public override void OnRequestPermissionsResult(int requestCode, string[] permissions, [GeneratedEnum] Permission[] grantResults)
     {
-        if (v == null || insets == null) return insets;
+        base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == RequestPostNotifications
+            && grantResults.Length > 0
+            && grantResults[0] == Permission.Granted)
+        {
+            _notificationPermissionGranted = true;
+            if (!KeepAliveService.RefreshActiveNotification())
+            {
+                StartKeepAliveService();
+            }
+        }
+    }
 
+    public WindowInsets OnApplyWindowInsets(AndroidView v, WindowInsets insets)
+    {
         int left, top, right, bottom;
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
         {
             var i = insets.GetInsets(WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout() | WindowInsets.Type.Ime());
             (left, top, right, bottom) = (i.Left, i.Top, i.Right, i.Bottom);
-        }
-        else
-        {
-#pragma warning disable CA1422, CS0618
-            (left, top, right, bottom) = (insets.SystemWindowInsetLeft, insets.SystemWindowInsetTop, insets.SystemWindowInsetRight, insets.SystemWindowInsetBottom);
-#pragma warning restore CA1422, CS0618
-            if (OperatingSystem.IsAndroidVersionAtLeast(28) && insets.DisplayCutout is { } cutout)
-            {
-                left = Math.Max(left, cutout.SafeInsetLeft);
-                top = Math.Max(top, cutout.SafeInsetTop);
-                right = Math.Max(right, cutout.SafeInsetRight);
-                bottom = Math.Max(bottom, cutout.SafeInsetBottom);
-            }
+            if (v.PaddingLeft != left || v.PaddingTop != top || v.PaddingRight != right || v.PaddingBottom != bottom)
+                v.SetPadding(left, top, right, bottom);
+            return WindowInsets.Consumed;
         }
 
+#pragma warning disable CA1422, CS0618
+        (left, top, right, bottom) = (insets.SystemWindowInsetLeft, insets.SystemWindowInsetTop, insets.SystemWindowInsetRight, insets.SystemWindowInsetBottom);
+        if (OperatingSystem.IsAndroidVersionAtLeast(28) && insets.DisplayCutout is { } cutout)
+        {
+            left = Math.Max(left, cutout.SafeInsetLeft);
+            top = Math.Max(top, cutout.SafeInsetTop);
+            right = Math.Max(right, cutout.SafeInsetRight);
+            bottom = Math.Max(bottom, cutout.SafeInsetBottom);
+        }
         if (v.PaddingLeft != left || v.PaddingTop != top || v.PaddingRight != right || v.PaddingBottom != bottom)
             v.SetPadding(left, top, right, bottom);
-
-        return insets;
-    }
-
-#pragma warning disable CA1422, CS0618
-    public override void OnBackPressed()
-    {
-        // 返回键切到后台而不是销毁进程，保持前台保活服务与定时任务继续运行
-        MoveTaskToBack(true);
-    }
+        var consumed = insets.ConsumeSystemWindowInsets();
+        if (OperatingSystem.IsAndroidVersionAtLeast(28))
+            consumed = consumed.ConsumeDisplayCutout();
+        return consumed;
 #pragma warning restore CA1422, CS0618
+    }
+
+    private void OnAccountManagerPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AccountManager.CurrentCulture))
+        {
+            KeepAliveService.RefreshActiveNotification();
+        }
+    }
 
     private void OnThemeChanged(bool isDark)
     {
+        App.PersistThemeMode(_themeSync?.Mode);
         RunOnUiThread(() => ApplySystemBarTheme(isDark));
     }
+
+    private bool ResolveIsDark(string mode) => mode switch
+    {
+        "dark" => true,
+        "light" => false,
+        _ => IsSystemDarkMode()
+    };
 
     private bool IsSystemDarkMode() => (Resources?.Configuration?.UiMode & UiMode.NightMask) == UiMode.NightYes;
 
     private void ApplySystemBarTheme(bool isDark)
     {
+        // Note: Intentionally do NOT mutate Application.Current.UserAppTheme / AppCompatDelegate.DefaultNightMode,
+        // because changing DefaultNightMode synchronously re-enters OnConfigurationChanged and overrides Activity UiMode
+        // (poisoning WebView CSS prefers-color-scheme when switching back to "system").
         var color = isDark ? DarkBgColor : LightBgColor;
         _contentRoot?.SetBackgroundColor(color);
-
-        if (Microsoft.Maui.Controls.Application.Current is { } mauiApp)
-        {
-            var targetTheme = _themeSync?.Mode switch
-            {
-                "light" => Microsoft.Maui.ApplicationModel.AppTheme.Light,
-                "dark" => Microsoft.Maui.ApplicationModel.AppTheme.Dark,
-                _ => Microsoft.Maui.ApplicationModel.AppTheme.Unspecified
-            };
-            if (mauiApp.UserAppTheme != targetTheme)
-            {
-                mauiApp.UserAppTheme = targetTheme;
-            }
-        }
 
         if (Window == null) return;
 
@@ -140,29 +216,29 @@ public class MainActivity : MauiAppCompatActivity, AndroidView.IOnApplyWindowIns
         {
 #pragma warning disable CA1422, CS0618
             Window.SetStatusBarColor(color);
-            Window.SetNavigationBarColor(color);
+            // API 24-25 不支持深色导航栏图标（LightNavigationBar 需 API 26+），浅色模式下保持默认深底避免白图标不可见。
+            if (isDark || OperatingSystem.IsAndroidVersionAtLeast(26))
+            {
+                Window.SetNavigationBarColor(color);
+            }
 #pragma warning restore CA1422, CS0618
         }
 
-        if (OperatingSystem.IsAndroidVersionAtLeast(30))
+        // WindowInsetsControllerCompat handles API 24-35 cleanly without clobbering existing SystemUiVisibility layout flags.
+        var controller = WindowCompat.GetInsetsController(Window, Window.DecorView);
+        if (controller != null)
         {
-            if (Window.InsetsController is not { } controller) return;
-            var lightMask = (int)(WindowInsetsControllerAppearance.LightStatusBars | WindowInsetsControllerAppearance.LightNavigationBars);
-            controller.SetSystemBarsAppearance(isDark ? 0 : lightMask, lightMask);
-        }
-        else if (OperatingSystem.IsAndroidVersionAtLeast(23))
-        {
-#pragma warning disable CA1422, CS0618
-            var flags = SystemUiFlags.LayoutStable;
-            if (!isDark)
+            controller.AppearanceLightStatusBars = !isDark;
+            if (OperatingSystem.IsAndroidVersionAtLeast(26))
             {
-                flags |= SystemUiFlags.LightStatusBar;
-                if (OperatingSystem.IsAndroidVersionAtLeast(26)) flags |= SystemUiFlags.LightNavigationBar;
+                controller.AppearanceLightNavigationBars = !isDark;
             }
-            Window.DecorView.SystemUiVisibility = (StatusBarVisibility)flags;
-#pragma warning restore CA1422, CS0618
         }
     }
+
+    private bool HasNotificationPermission() =>
+        !OperatingSystem.IsAndroidVersionAtLeast(33)
+        || CheckSelfPermission(Android.Manifest.Permission.PostNotifications) == Permission.Granted;
 
     private void EnsureNotificationPermission()
     {
@@ -184,6 +260,29 @@ public class MainActivity : MauiAppCompatActivity, AndroidView.IOnApplyWindowIns
         catch (Exception)
         {
             // 部分机型限制后台拉起前台服务时不阻塞界面启动
+        }
+    }
+
+    private sealed class BackPressedCallback(MainActivity activity) : OnBackPressedCallback(true)
+    {
+        public override void HandleOnBackPressed()
+        {
+            if (activity.IsFinishing || activity.IsDestroyed) return;
+
+            void MoveToBackground()
+            {
+                if (activity.IsFinishing || activity.IsDestroyed) return;
+                activity.MoveTaskToBack(true);
+            }
+
+            if (Microsoft.Maui.Controls.Application.Current?.Windows.LastOrDefault()?.Page is MainPage mainPage)
+            {
+                mainPage.HandleAndroidBackPressed(MoveToBackground);
+                return;
+            }
+
+            // 返回键在无弹层且处于根页面时切到后台而不是销毁进程，保持前台保活服务与定时任务继续运行
+            MoveToBackground();
         }
     }
 }

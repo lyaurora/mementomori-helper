@@ -70,6 +70,44 @@
             const el = document.querySelector(selector);
             if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         };
+        window.mementoTryHandleBack = () => {
+            const isVisible = (el) => {
+                if (!el) return false;
+                const style = getComputedStyle(el);
+                return style.display !== 'none' && style.visibility !== 'hidden';
+            };
+            if (document.querySelector('.mud-popover.mud-popover-open')) {
+                const popoverOverlays = document.querySelectorAll('.mud-popover-provider .mud-overlay');
+                for (let i = popoverOverlays.length - 1; i >= 0; i--) {
+                    if (isVisible(popoverOverlays[i])) {
+                        popoverOverlays[i].click();
+                        return 'handled';
+                    }
+                }
+            }
+            const dialogs = Array.from(document.querySelectorAll('.mud-dialog-container')).filter(isVisible);
+            if (dialogs.length > 0) {
+                const top = dialogs[dialogs.length - 1];
+                const closeBtn = top.querySelector('.mud-button-close, .profile-close-btn, .chat-guild-title > button');
+                if (closeBtn) {
+                    closeBtn.click();
+                    return 'handled';
+                }
+                const dialogTarget = top.querySelector('[role="dialog"], .mud-dialog') || top;
+                dialogTarget.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+                const dialogOverlay = top.querySelector('.mud-overlay-dialog');
+                if (isVisible(dialogOverlay)) {
+                    dialogOverlay.click();
+                }
+                return 'handled';
+            }
+            const drawerOverlay = document.querySelector('.mud-overlay-drawer.mud-drawer-overlay--open');
+            if (isVisible(drawerOverlay)) {
+                drawerOverlay.click();
+                return 'handled';
+            }
+            return 'none';
+        };
         window.showBattleLog = (log_content) => {
             const iframe = document.querySelector('#log_viewer');
             if (!iframe) return;

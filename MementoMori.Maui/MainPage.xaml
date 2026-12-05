@@ -3,23 +3,26 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="MementoMori.Maui.MainPage"
-             BackgroundColor="{AppThemeBinding Light={StaticResource PageBackgroundLight}, Dark={StaticResource PageBackgroundDark}}">
+             SafeAreaEdges="None"
+             BackgroundColor="{DynamicResource StartupPageBackground}">
 
-    <Grid x:Name="RootGrid">
+    <Grid x:Name="RootGrid" SafeAreaEdges="None">
         <!-- BlazorWebView is mounted dynamically at index 0 once master data is ready. -->
 
         <Grid x:Name="StartupOverlay"
-              BackgroundColor="{AppThemeBinding Light={StaticResource PageBackgroundLight}, Dark={StaticResource PageBackgroundDark}}">
+              SafeAreaEdges="None"
+              BackgroundColor="{DynamicResource StartupPageBackground}">
             <ScrollView VerticalOptions="Fill"
+                        SafeAreaEdges="None"
                         VerticalScrollBarVisibility="Never">
-                <Grid Padding="24" VerticalOptions="Fill">
+                <Grid Padding="24" VerticalOptions="Fill" SafeAreaEdges="None">
                     <Border x:Name="LaunchCard"
                             VerticalOptions="Center"
                             HorizontalOptions="Center"
                             StrokeShape="RoundRectangle 24"
                             StrokeThickness="1"
-                            Stroke="{AppThemeBinding Light={StaticResource CardBorderLightBrush}, Dark={StaticResource CardBorderDarkBrush}}"
-                            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
+                            Stroke="{DynamicResource StartupCardBorderBrush}"
+                            BackgroundColor="{DynamicResource StartupSurface}"
                             Padding="24,28">
                         <Border.Shadow>
                             <Shadow Brush="{StaticResource ShadowBrush}"
@@ -35,8 +38,8 @@
                                     HorizontalOptions="Center"
                                     StrokeShape="RoundRectangle 22"
                                     StrokeThickness="1"
-                                    Stroke="{AppThemeBinding Light={StaticResource CardBorderLightBrush}, Dark={StaticResource CardBorderDarkBrush}}"
-                                    BackgroundColor="{AppThemeBinding Light={StaticResource AccentSoftLight}, Dark={StaticResource AccentSoftDark}}"
+                                    Stroke="{DynamicResource StartupCardBorderBrush}"
+                                    BackgroundColor="{DynamicResource StartupAccentSoft}"
                                     Padding="10">
                                 <Image Source="brand_icon.png"
                                        Aspect="AspectFit"
@@ -50,10 +53,10 @@
                                    FontSize="19"
                                    FontAttributes="Bold"
                                    HorizontalTextAlignment="Center"
-                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark={StaticResource TextPrimaryDark}}" />
+                                   TextColor="{DynamicResource StartupTextPrimary}" />
 
                             <BoxView HeightRequest="1"
-                                     Color="{AppThemeBinding Light={StaticResource DividerLight}, Dark={StaticResource DividerDark}}"
+                                     Color="{DynamicResource StartupDivider}"
                                      Margin="0,2" />
 
                             <!-- Status & Progress -->
@@ -63,7 +66,7 @@
                                        FontSize="14"
                                        FontAttributes="Bold"
                                        HorizontalTextAlignment="Center"
-                                       TextColor="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark={StaticResource TextPrimaryDark}}" />
+                                       TextColor="{DynamicResource StartupTextPrimary}" />
 
                                 <VerticalStackLayout x:Name="ProgressPanel" Spacing="8">
                                     <ActivityIndicator x:Name="BusyIndicator"
@@ -72,18 +75,18 @@
                                                        HeightRequest="24"
                                                        WidthRequest="24"
                                                        HorizontalOptions="Center"
-                                                       Color="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}" />
+                                                       Color="{DynamicResource StartupAccent}" />
                                     <ProgressBar x:Name="DownloadProgressBar"
                                                  IsVisible="False"
                                                  Progress="0"
-                                                 ProgressColor="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}" />
+                                                 ProgressColor="{DynamicResource StartupAccent}" />
                                     <Label x:Name="DetailLabel"
                                            Text=""
                                            IsVisible="False"
                                            FontSize="12"
                                            LineBreakMode="TailTruncation"
                                            HorizontalTextAlignment="Center"
-                                           TextColor="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}" />
+                                           TextColor="{DynamicResource StartupTextMuted}" />
                                 </VerticalStackLayout>
                             </VerticalStackLayout>
 
@@ -91,21 +94,21 @@
                             <VerticalStackLayout x:Name="ErrorPanel" IsVisible="False" Spacing="12">
                                 <Border StrokeShape="RoundRectangle 12"
                                         StrokeThickness="1"
-                                        Stroke="{AppThemeBinding Light={StaticResource ErrorLightBrush}, Dark={StaticResource ErrorDarkBrush}}"
-                                        BackgroundColor="{AppThemeBinding Light={StaticResource ErrorSoftLight}, Dark={StaticResource ErrorSoftDark}}"
+                                        Stroke="{DynamicResource StartupErrorBrush}"
+                                        BackgroundColor="{DynamicResource StartupErrorSoft}"
                                         Padding="12,10">
                                     <Label x:Name="ErrorMessageLabel"
                                            FontSize="12.5"
                                            LineBreakMode="WordWrap"
-                                           TextColor="{AppThemeBinding Light={StaticResource ErrorLight}, Dark={StaticResource ErrorDark}}" />
+                                           TextColor="{DynamicResource StartupError}" />
                                 </Border>
                                 <Button x:Name="RetryButton"
                                         Clicked="OnRetryClicked"
                                         CornerRadius="12"
                                         MinimumHeightRequest="44"
                                         FontAttributes="Bold"
-                                        BackgroundColor="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}"
-                                        TextColor="{AppThemeBinding Light={StaticResource AccentContrastLight}, Dark={StaticResource AccentContrastDark}}" />
+                                        BackgroundColor="{DynamicResource StartupAccent}"
+                                        TextColor="{DynamicResource StartupAccentContrast}" />
                             </VerticalStackLayout>
 
                             <!-- Collapsible Log Drawer (non-nested: outer ScrollView handles vertical scrolling cleanly) -->
@@ -118,20 +121,20 @@
                                         MinimumHeightRequest="36"
                                         FontSize="12.5"
                                         HorizontalOptions="Center"
-                                        TextColor="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}" />
+                                        TextColor="{DynamicResource StartupTextMuted}" />
 
                                 <Border x:Name="LogDrawer"
                                         IsVisible="False"
                                         StrokeShape="RoundRectangle 12"
                                         StrokeThickness="1"
-                                        Stroke="{AppThemeBinding Light={StaticResource CardBorderLightBrush}, Dark={StaticResource CardBorderDarkBrush}}"
-                                        BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceMutedLight}, Dark={StaticResource SurfaceMutedDark}}"
+                                        Stroke="{DynamicResource StartupCardBorderBrush}"
+                                        BackgroundColor="{DynamicResource StartupSurfaceMuted}"
                                         Padding="10,8">
                                     <Label x:Name="LogTextLabel"
                                            FontSize="11.5"
                                            LineHeight="1.35"
                                            LineBreakMode="WordWrap"
-                                           TextColor="{AppThemeBinding Light={StaticResource TextSecondaryLight}, Dark={StaticResource TextSecondaryDark}}" />
+                                           TextColor="{DynamicResource StartupTextSecondary}" />
                                 </Border>
                             </VerticalStackLayout>
                         </VerticalStackLayout>
