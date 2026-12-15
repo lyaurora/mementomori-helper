@@ -28,13 +28,20 @@ using MementoMori.Ortega.Share.Data.Battle.Result;
 using MementoMori.Ortega.Share.Data.Chat;
 using MementoMori.Ortega.Share.Data.DtoInfo;
 using MementoMori.Ortega.Share.Data.DungeonBattle;
+using MementoMori.Ortega.Share.Data.EmberCollection;
 using MementoMori.Ortega.Share.Data.EventPortal;
+using MementoMori.Ortega.Share.Data.Gacha;
 using MementoMori.Ortega.Share.Data.Item;
 using MementoMori.Ortega.Share.Data.LocalRaid;
 using MementoMori.Ortega.Share.Data.MyPage;
 using MementoMori.Ortega.Share.Data.PopularityVote;
+using MementoMori.Ortega.Share.Data.Present;
 using MementoMori.Ortega.Share.Data.Shop;
 using MementoMori.Ortega.Share.Data.TradeShop;
+using CharacterApi = MementoMori.Ortega.Share.Data.ApiInterface.Character;
+using EmberCollectionApi = MementoMori.Ortega.Share.Data.ApiInterface.EmberCollection;
+using EquipmentApi = MementoMori.Ortega.Share.Data.ApiInterface.Equipment;
+using GachaApi = MementoMori.Ortega.Share.Data.ApiInterface.Gacha;
 using PopularityVoteApi = MementoMori.Ortega.Share.Data.ApiInterface.PopularityVote;
 using MementoMori.WebUI.Services;
 using System.Globalization;
@@ -125,6 +132,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("upstream ports: tower remaining sweeps, optional WeeklyTopics, text fallback, freebies/toggles, LocalRaid options and BattleLog summary", CheckUpstreamPortedFixes),
     ("guild overview, player profile/friend/block APIs, BookSort automation, PathBase and platform theme sync", CheckGuildProfileBookSortAndPathBase),
     ("5.3.0 web-store dialog protocol", Check530Protocol),
+    ("5.4.1 Star element, EmberCollection, GachaRecycle, ShardReversion and FunctionTicket protocol", Check541Protocol),
     ("execution log clear action", CheckExecutionLogClear),
     ("home stale refresh, single-flight dedup and logout timestamp reset", CheckHomeStaleRefresh),
     ("zero-account AccountManagement empty state, PlatformThemeSync UI ready and startup localization", CheckStartupAndAccountEmptyState)
@@ -1338,13 +1346,39 @@ static void VerifyLiveMasterDirectory(string masterDir)
             "Core master tables did not load");
         Require(Masters.LimitedEventTable.Count() > 0 && Masters.LimitedLoginBonusTable.Count() > 0 && Masters.LimitedLoginBonusRewardListTable.Count() > 0,
             "Event/login bonus tables did not load");
+        Require(Masters.EmberCollectionTable.Count() > 0 && Masters.FeatureRedirectSettingsTable.Count() > 0,
+            "5.4.1 EmberCollectionTable / FeatureRedirectSettingsTable did not load");
+        Require(Masters.CharacterTable.GetArray().Any(c => c.ElementType == ElementType.Star),
+            "5.4.1 live Master should contain at least one Star-element character");
+        Require(Masters.CharacterRankUpMaterialTable.GetArray().Any(m => m.ElementClassification == ElementClassificationType.StarElement && m.MaterialRankItem != null),
+            "5.4.1 CharacterRankUpMaterialTable did not decode StarElement MaterialRankItem");
+        Require(Masters.TradeShopTabTable.GetArray().Any(t => t.ManualUpdateItem != null),
+            "5.4.1 TradeShopTabTable did not decode ManualUpdateItem");
+        Require(Masters.TextResourceTable.Get(ElementType.Star) != "[ElementTypeStar]",
+            "TextResourceTable did not resolve ElementType.Star");
         Require(Masters.TextResourceTable.Get("[ItemName10]") != "[ItemName10]" && Masters.TextResourceTable.Get("[ItemName6]") != "[ItemName6]",
             "TextResourceZhCnMB did not resolve item names");
+        foreach (var itemType in new[] { ItemType.StarMaterial, ItemType.FunctionTicket, ItemType.RecyclePoint })
+        {
+            var rows = Masters.ItemTable.GetArray().Where(i => i.ItemType == itemType).ToList();
+            Require(rows.Count > 0, $"5.4.1 live Master should contain {itemType} rows in ItemTable");
+            foreach (var row in rows)
+            {
+                var name = MementoMori.Ortega.Common.Utils.ItemUtil.GetItemName(row.ItemType, row.ItemId);
+                Require(!string.IsNullOrWhiteSpace(name) && name != $"{row.ItemType}:{row.ItemId}" && !name.StartsWith('[')
+                        && name != MementoMori.Common.Localization.ResourceStrings.Unknown,
+                    $"ItemUtil.GetItemName failed to resolve live {row.ItemType}:{row.ItemId} (got '{name}')");
+            }
+        }
+        Require(Masters.GachaSelectListTable.GetArray().Any(s => s.GachaSelectListType == GachaSelectListType.StarElementTypePickUp && s.CharacterIdList?.Count > 0),
+            "5.4.1 live Master should contain GachaSelectListType.StarElementTypePickUp");
+        Require(Masters.GachaCaseTable.GetArray().Any(c => c.GachaGroupType == GachaGroupType.Recycle),
+            "5.4.1 live Master should contain GachaGroupType.Recycle");
         foreach (var lb in Masters.LimitedLoginBonusTable.GetArray())
             Require(Masters.LimitedLoginBonusRewardListTable.GetById(lb.RewardListId) != null, $"Missing RewardListId {lb.RewardListId} for LimitedLoginBonus {lb.Id}");
         foreach (var ar in Masters.AchieveRankingRewardTable.GetArray())
             Require(!MementoMoriFuncs.FormatAchieveRankingTargetDescription(ar).Contains("{0}"), $"Unformatted placeholder in AchieveRankingReward {ar.Id}");
-        Console.WriteLine($"PASS: verified live Master ({Masters.CharacterTable.Count()} characters, {Masters.QuestTable.Count()} quests, {Masters.LimitedEventTable.Count()} limited events; 3 large enemy tables skipped)");
+        Console.WriteLine($"PASS: verified live Master ({Masters.CharacterTable.Count()} characters, {Masters.QuestTable.Count()} quests, {Masters.LimitedEventTable.Count()} limited events, {Masters.EmberCollectionTable.Count()} ember collection tiers, {Masters.FeatureRedirectSettingsTable.Count()} feature redirects; 3 large enemy tables skipped)");
     }
     finally
     {
@@ -2694,6 +2728,265 @@ static Task Check530Protocol()
     return Task.CompletedTask;
 }
 
+static async Task Check541Protocol()
+{
+    Require((int)ElementType.Star == 7
+            && (int)ElementClassificationType.StarElement == 3
+            && (int)RewardMostElementType.Star == 7
+            && (int)RewardMostElementType.Even == 8
+            && (int)RankUpType.DefaultElement == 3
+            && (int)RankUpType.Item == 4
+            && (int)GachaSelectListType.StarElementTypePickUp == 6
+            && (int)GachaGroupType.Recycle == 3
+            && (int)GachaTitleColorType.BlueGreen == 8
+            && (int)GachaTitleColorType.Slate == 9
+            && (int)ItemType.StarMaterial == 53
+            && (int)ItemType.FunctionTicket == 55
+            && (int)ItemType.RecyclePoint == 58
+            && (int)ChangeItemType.RecyclePointTradeCountIncreaseTicket == 2
+            && (int)QuestQuickExecuteType.Ticket == 2
+            && (int)NotificationType.NotVisitEmberCollection == 34
+            && (int)NotificationType.ReceivableEmberCollectionReward == 35
+            && (int)MaintenanceFunctionType.EmberCollection == 51
+            && (int)OpenCommandType.BattleAutoQuickTicket == 630
+            && (int)OpenCommandType.GachaRecycle == 660
+            && (int)OpenCommandType.EmberCollection == 670
+            && (int)OpenCommandType.BulkUseItemShardReversion == 680
+            && (int)OpenCommandType.EquipmentSortOrderSwitch == 690
+            && (int)TransferSpotType.ShardReversion == 161
+            && (int)TransferSpotType.GachaRecycle == 370
+            && (int)TransferSpotType.EmberCollection == 380
+            && (int)TransferSpotType.ItemBoxConsumption == 390
+            && (int)ShopProductType.EmberCollection == 3
+            && (int)ShopProductType.EmberPack == 12
+            && (int)ShopDisplayPeriodType.EmberCollection == 5
+            && (int)ShopPayType.MerPay == 43
+            && (int)ShopPayType.AuPayWebFlow == 49
+            && (int)ShopPayType.AeonPay == 58
+            && (int)ShopPayType.Atokara == 60
+            && (int)MissionAchievementType.LocalRaidVictory1UnitStarType == 13010217
+            && (int)MissionAchievementType.LocalRaidVictory5UnitStarType == 13010257
+            && (int)MissionAchievementType.RecyclePointTradeCount == 30010100
+            && (int)MissionTransitionDestinationType.RecyclePoint == 3001
+            && (int)EmberCollectionRewardType.Item == 1
+            && (int)EmberCollectionRewardType.Parameter == 2
+            && (int)FeatureRedirectDisplayType.RecycleGachaCharacterFragment == 1
+            && (int)FeatureRedirectDisplayType.EmberCollection == 2,
+        "5.4.1 Share enum values mismatch");
+
+    Require((int)ErrorCode.BattleAutoInvalidBattleTicketQuick == 102008
+            && (int)ErrorCode.CharacterRankUpBulkExcludedCharacterIncluded == 162049
+            && (int)ErrorCode.GachaNotRecycleGacha == 200216
+            && (int)ErrorCode.GachaUserGachaRecycleDtoNotFound == 200505
+            && (int)ErrorCode.EmberCollectionNotOpen == 591001
+            && (int)ErrorCode.EmberCollectionInvalidReward == 591004
+            && (int)ErrorCode.ItemBulkUseItemShardReversionNotOpen == 602028
+            && (int)ErrorCode.ItemOpenTreasureChestShardReversionNotSupported == 602029
+            && (int)ErrorCode.GmoNotFoundPayType == 6011011,
+        "5.4.1 ErrorCode values mismatch");
+
+    static string ApiUri<T>() => typeof(T).GetCustomAttribute<OrtegaApiAttribute>()?.Uri ?? "";
+    Require(ApiUri<EmberCollectionApi.EmberCollectionGetInfoRequest>() == "emberCollection/getInfo"
+            && ApiUri<EmberCollectionApi.EmberCollectionReceiveRewardRequest>() == "emberCollection/receiveReward"
+            && ApiUri<GachaApi.BuyRecyclePointTradeCountRequest>() == "gacha/buyRecyclePointTradeCount"
+            && ApiUri<GachaApi.ExchangeRecyclePointRequest>() == "gacha/exchangeRecyclePoint"
+            && ApiUri<CharacterApi.ShardReversionRequest>() == "character/shardReversion"
+            && ApiUri<ItemApi.BulkUseItemRequest>() == "item/bulkUseItem"
+            && ApiUri<EquipmentApi.ExchangeStarMaterialRequest>() == "equipment/exchangeStarMaterial",
+        "5.4.1 OrtegaApi route attributes mismatch");
+
+    // New MasterBook tables + updated MasterBooks (5.4.1 and legacy payloads)
+    var emberTable = new EmberCollectionTable();
+    Require(emberTable.Load(MessagePackSerializer.ConvertFromJson("""
+        [
+          {"Id":1,"Value":15,"RewardType":1,"RewardItemList":[{"RarityFlags":0,"Item":{"ItemType":55,"ItemId":3,"ItemCount":3}}],"ParameterRewardInfo":null,"ShopProductDefaultId":0,"DisplayValue":500},
+          {"Id":11,"Value":200,"RewardType":2,"RewardItemList":null,"ParameterRewardInfo":{"BaseParameterChangeInfos":[],"BattleParameterChangeInfos":[{"BattleParameterType":2,"ChangeParameterType":1,"Value":3000}]},"ShopProductDefaultId":690,"DisplayValue":500}
+        ]
+        """)), "EmberCollectionTable failed to load 5.4.1 payload");
+    Require(emberTable.GetById(1)?.RewardItemList?[0].Item.ItemType == ItemType.FunctionTicket
+            && emberTable.GetById(11)?.RewardType == EmberCollectionRewardType.Parameter
+            && emberTable.GetById(11)?.ParameterRewardInfo?.BattleParameterChangeInfos?[0].Value == 3000,
+        "EmberCollectionMB decoded fields mismatch");
+
+    var redirectTable = new FeatureRedirectSettingsTable();
+    Require(redirectTable.Load(MessagePackSerializer.ConvertFromJson("""
+        [{"Id":1001,"TextKey":"[RedirectSettings1]","DisplayType":1,"TransferDetailInfo":{"TransferSpotType":161,"NumberInfo1":0,"NumberInfo2":0,"StringInfo":null},"SortOrder":1}]
+        """)), "FeatureRedirectSettingsTable failed to load 5.4.1 payload");
+    Require(redirectTable.GetById(1001)?.DisplayType == FeatureRedirectDisplayType.RecycleGachaCharacterFragment
+            && redirectTable.GetById(1001)?.TransferDetailInfo?.TransferSpotType == TransferSpotType.ShardReversion,
+        "FeatureRedirectSettingsMB decoded fields mismatch");
+
+    var charNew = MessagePackSerializer.Deserialize<CharacterMB>(MessagePackSerializer.ConvertFromJson(
+        """{"Id":142,"ElementType":7,"NameKey":"[Char142]","IsCollaborationCharacter":true}"""));
+    var charLegacy = MessagePackSerializer.Deserialize<CharacterMB>(MessagePackSerializer.ConvertFromJson(
+        """{"Id":1,"ElementType":1,"NameKey":"[Char1]"}"""));
+    Require(charNew.ElementType == ElementType.Star && charNew.IsCollaborationCharacter && !charLegacy.IsCollaborationCharacter,
+        "CharacterMB 5.4.1 / legacy IsCollaborationCharacter decode mismatch");
+
+    var rankUpNew = MessagePackSerializer.Deserialize<CharacterRankUpMaterialMB>(MessagePackSerializer.ConvertFromJson(
+        """{"Id":301,"ElementClassification":3,"UpType":4,"RankFlags":8,"MaterialRankItem":{"ItemType":53,"ItemId":1,"ItemCount":60},"RankUpResultRarityFlags":16}"""));
+    var rankUpLegacy = MessagePackSerializer.Deserialize<CharacterRankUpMaterialMB>(MessagePackSerializer.ConvertFromJson(
+        """{"Id":1,"ElementClassification":1,"UpType":1,"RankFlags":8,"MaterialRankFlags":8,"RankUpResultRarityFlags":16}"""));
+    Require(rankUpNew.ElementClassification == ElementClassificationType.StarElement
+            && rankUpNew.UpType == RankUpType.Item
+            && rankUpNew.MaterialRankItem is { ItemType: ItemType.StarMaterial, ItemId: 1, ItemCount: 60 }
+            && rankUpLegacy.MaterialRankItem == null,
+        "CharacterRankUpMaterialMB 5.4.1 / legacy MaterialRankItem decode mismatch");
+
+    var tabNew = MessagePackSerializer.Deserialize<TradeShopTabMB>(MessagePackSerializer.ConvertFromJson(
+        """{"Id":1,"TabNameKey":"[Shop1]","IsManualUpdate":true,"ManualUpdateCurrencyCount":100,"ManualUpdateItem":{"ItemType":55,"ItemId":5,"ItemCount":1}}"""));
+    var tabLegacy = MessagePackSerializer.Deserialize<TradeShopTabMB>(MessagePackSerializer.ConvertFromJson(
+        """{"Id":2,"TabNameKey":"[Shop2]","IsManualUpdate":false}"""));
+    Require(tabNew.ManualUpdateItem is { ItemType: ItemType.FunctionTicket, ItemId: 5, ItemCount: 1 } && tabLegacy.ManualUpdateItem == null,
+        "TradeShopTabMB 5.4.1 / legacy ManualUpdateItem decode mismatch");
+
+    // Updated & new HTTP DTOs and UserSyncData merge
+    var emberInfo = MessagePackSerializer.Deserialize<EmberCollectionApi.EmberCollectionGetInfoResponse>(MessagePackSerializer.ConvertFromJson(
+        """{"PackInfoList":[{"EmberCollectionId":11,"ElapsedDayCount":2,"LocalEndTimestamp":1700000000,"ShopProductDefault":{"MBId":690}}],"DisplayFeatureRedirectSettingsIdList":[2001,2002],"UserSyncData":{"EmberCollectionSyncData":{"TotalPoint":210,"IsTransitioned":true,"LastTransitionPoint":200,"ReceivedRewardIdList":[1,2]}}}"""));
+    Require(emberInfo.PackInfoList?.Count == 1 && emberInfo.PackInfoList[0].ShopProductDefault?.MBId == 690
+            && emberInfo.DisplayFeatureRedirectSettingsIdList?.SequenceEqual([2001L, 2002L]) == true
+            && emberInfo.UserSyncData?.EmberCollectionSyncData is { TotalPoint: 210, IsTransitioned: true, LastTransitionPoint: 200 },
+        "EmberCollectionGetInfoResponse decode mismatch");
+
+    var merged = new UserSyncData();
+    merged.UserItemEditorMergeUserSyncData(emberInfo.UserSyncData);
+    Require(merged.EmberCollectionSyncData is { TotalPoint: 210 } && merged.EmberCollectionSyncData.ReceivedRewardIdList?.SequenceEqual([1L, 2L]) == true,
+        "UserSyncData merge did not propagate EmberCollectionSyncData");
+    emberInfo.UserSyncData!.EmberCollectionSyncData!.ReceivedRewardIdList!.Add(99);
+    Require(merged.EmberCollectionSyncData!.ReceivedRewardIdList!.Count == 2,
+        "UserSyncData EmberCollectionSyncData merge should copy ReceivedRewardIdList");
+
+    var gachaList = MessagePackSerializer.Deserialize<GachaApi.GetListResponse>(MessagePackSerializer.ConvertFromJson(
+        """{"RecyclePointInfo":{"GachaCaseId":50001,"RemainingTradeCount":30},"DisplayFeatureRedirectSettingsIdList":[1001,1002]}"""));
+    Require(gachaList.RecyclePointInfo is { GachaCaseId: 50001, RemainingTradeCount: 30 }
+            && gachaList.DisplayFeatureRedirectSettingsIdList?.SequenceEqual([1001L, 1002L]) == true,
+        "Gacha GetListResponse 5.4.1 decode mismatch");
+
+    var drawResp = MessagePackSerializer.Deserialize<GachaApi.DrawResponse>(MessagePackSerializer.ConvertFromJson(
+        """{"GachaRewardItemList":[{"ItemType":6,"ItemId":142,"ItemCount":1,"IsFirstGachaLotteryItem":true,"ItemSideResult":{"ChangedItemList":[{"ItemType":53,"ItemId":1,"ItemCount":60}],"AdditionalItem":{"ItemType":58,"ItemId":1,"ItemCount":10}}}],"CharacterShardReversionItemList":[{"ItemType":7,"ItemId":1,"ItemCount":60}]}"""));
+    Require(drawResp.GachaRewardItemList?[0] is { IsFirstGachaLotteryItem: true, ItemSideResult.ChangedItemList.Count: 1, ItemSideResult.AdditionalItem.ItemType: ItemType.RecyclePoint }
+            && drawResp.CharacterShardReversionItemList?[0] is { ItemType: ItemType.CharacterFragment, ItemCount: 60 },
+        "Gacha DrawResponse 5.4.1 decode mismatch");
+
+    var drawReq = MessagePackSerializer.Deserialize<GachaApi.DrawRequest>(MessagePackSerializer.Serialize(
+        new GachaApi.DrawRequest { GachaButtonId = 99, IsAutoShardReversion = true }));
+    var chestReq = MessagePackSerializer.Deserialize<ItemApi.OpenTreasureChestRequest>(MessagePackSerializer.Serialize(
+        new ItemApi.OpenTreasureChestRequest { TreasureChestId = 7, OpenCount = 1, IsAutoShardReversion = true }));
+    Require(drawReq.IsAutoShardReversion && chestReq.IsAutoShardReversion,
+        "IsAutoShardReversion round-trip failed on DrawRequest / OpenTreasureChestRequest");
+
+    var presentResp = MessagePackSerializer.Deserialize<PresentApi.ReceiveItemResponse>(MessagePackSerializer.ConvertFromJson(
+        """{"ResultItems":[{"Item":{"ItemType":53,"ItemId":1,"ItemCount":60}}],"PresentResultItems":[{"PresentItem":{"Item":{"ItemType":6,"ItemId":142,"ItemCount":1}},"ItemSideResult":{"ChangedItemList":[{"ItemType":53,"ItemId":1,"ItemCount":60}]}}]}"""));
+    Require(presentResp.ResultItems?.Count == 1
+            && presentResp.PresentResultItems?[0].ItemSideResult?.ChangedItemList?[0] is { ItemType: ItemType.StarMaterial, ItemCount: 60 },
+        "Present ReceiveItemResponse 5.4.1 decode mismatch");
+
+    var shopProd = MessagePackSerializer.Deserialize<ShopProductInfo>(MessagePackSerializer.ConvertFromJson(
+        """{"ShopProductType":3,"ShopProductEmberCollection":{"PackInfoList":[{"EmberCollectionId":11}]},"ShopProductEmberPack":{"ShopProductDefaultList":[{"MBId":700}]}}"""));
+    Require(shopProd.ShopProductType == ShopProductType.EmberCollection
+            && shopProd.ShopProductEmberCollection?.PackInfoList?[0].EmberCollectionId == 11
+            && shopProd.ShopProductEmberPack?.ShopProductDefaultList?[0].MBId == 700,
+        "ShopProductInfo 5.4.1 EmberCollection/EmberPack decode mismatch");
+
+    var boxDto = MessagePackSerializer.Deserialize<UserBoxSizeDtoInfo>(MessagePackSerializer.ConvertFromJson(
+        """{"CharacterBoxSizeId":5,"TicketFrameCount":10,"PlayerId":1}"""));
+    var llDto = MessagePackSerializer.Deserialize<UserLevelLinkDtoInfo>(MessagePackSerializer.ConvertFromJson(
+        """{"PartyLevel":400,"BuyFrameCount":5,"TicketFrameCount":2}"""));
+    Require(boxDto.TicketFrameCount == 10 && llDto.TicketFrameCount == 2,
+        "TicketFrameCount decode mismatch on UserBoxSizeDtoInfo / UserLevelLinkDtoInfo");
+
+    var shardResp = MessagePackSerializer.Deserialize<CharacterApi.ShardReversionResponse>(MessagePackSerializer.ConvertFromJson(
+        """{"RemovedEquipmentList":[{"ItemId":10}],"ResultItems":[{"ItemType":7,"ItemId":1,"ItemCount":60}]}"""));
+    var bulkResp = MessagePackSerializer.Deserialize<ItemApi.BulkUseItemResponse>(MessagePackSerializer.ConvertFromJson(
+        """{"RewardItemList":[{"Item":{"ItemType":55,"ItemId":2,"ItemCount":5}}]}"""));
+    var starMatResp = MessagePackSerializer.Deserialize<EquipmentApi.ExchangeStarMaterialResponse>(MessagePackSerializer.ConvertFromJson(
+        """{"ResultItem":{"ItemType":53,"ItemId":2,"ItemCount":10}}"""));
+    Require(shardResp.RemovedEquipmentList?[0].EquipmentId == 10
+            && shardResp.ResultItems?[0].ItemCount == 60
+            && bulkResp.RewardItemList?[0].Item.ItemType == ItemType.FunctionTicket
+            && starMatResp.ResultItem is { ItemType: ItemType.StarMaterial, ItemId: 2, ItemCount: 10 },
+        "5.4.1 ShardReversion / BulkUseItem / ExchangeStarMaterial response decode mismatch");
+
+    // 5.4.1 new ItemTypes (StarMaterial, FunctionTicket, RecyclePoint): ItemUtil, ToUserItemInfo and AtlasManager.GetItemIcon
+    Masters.TextResourceTable.Load(MessagePackSerializer.ConvertFromJson("""
+        [
+          {"StringKey":"[StarMatName]","Text":"Ember of Growth"},
+          {"StringKey":"[StarMatDesc]","Text":"Star material desc"},
+          {"StringKey":"[FuncTicketName]","Text":"Quick Battle Ticket"},
+          {"StringKey":"[FuncTicketDesc]","Text":"Function ticket desc"},
+          {"StringKey":"[RecyclePointName]","Text":"Hope Sliver"},
+          {"StringKey":"[RecyclePointDesc]","Text":"Recycle point desc"}
+        ]
+        """));
+    Masters.ItemTable.Load(MessagePackSerializer.ConvertFromJson("""
+        [
+          {"Id":5301,"ItemType":53,"ItemId":1,"NameKey":"[StarMatName]","DescriptionKey":"[StarMatDesc]","ItemRarityFlags":64,"IconId":5301,"MaxItemCount":0},
+          {"Id":5501,"ItemType":55,"ItemId":1,"NameKey":"[FuncTicketName]","DescriptionKey":"[FuncTicketDesc]","ItemRarityFlags":64,"IconId":5501,"MaxItemCount":0},
+          {"Id":5801,"ItemType":58,"ItemId":1,"NameKey":"[RecyclePointName]","DescriptionKey":"[RecyclePointDesc]","ItemRarityFlags":64,"IconId":5801,"MaxItemCount":0}
+        ]
+        """));
+    var atlas541 = Construct<MementoMori.WebUI.UI.AtlasManager>(new Writable<GameConfig>(new()));
+    foreach (var (itemType, expectedName, expectedDesc, expectedIcon) in new (ItemType, string, string, string)[]
+    {
+        (ItemType.StarMaterial, "Ember of Growth", "Star material desc", "Item_5301.png"),
+        (ItemType.FunctionTicket, "Quick Battle Ticket", "Function ticket desc", "Item_5501.png"),
+        (ItemType.RecyclePoint, "Hope Sliver", "Recycle point desc", "Item_5801.png")
+    })
+    {
+        Require(MementoMori.Ortega.Common.Utils.ItemUtil.GetItemName(itemType, 1) == expectedName
+                && MementoMori.Ortega.Common.Utils.ItemUtil.GetItemRarity(itemType, 1) == ItemRarityFlags.SR.ToString(),
+            $"ItemUtil failed to resolve {itemType}:1");
+        Require(MementoMori.Ortega.Common.Utils.ItemUtil.GetItemName(itemType, 999) == $"{itemType}:999"
+                && MementoMori.Ortega.Common.Utils.ItemUtil.GetItemRarity(itemType, 999) == $"{itemType}:999",
+            $"ItemUtil missing-row fallback mismatch for {itemType}:999");
+
+        var itemInfo = MementoMori.WebUI.Extensions.UserItemExtensions.ToUserItemInfo(new UserItem { ItemType = itemType, ItemId = 1, ItemCount = 7 });
+        Require(itemInfo.Name == expectedName && itemInfo.Description == expectedDesc
+                && itemInfo.Count == 7 && itemInfo.ItemRarityFlags == ItemRarityFlags.SR,
+            $"ToUserItemInfo mismatch for {itemType}:1");
+        var missingInfo = MementoMori.WebUI.Extensions.UserItemExtensions.ToUserItemInfo(new UserItem { ItemType = itemType, ItemId = 999, ItemCount = 2 });
+        Require(missingInfo.Name == $"{itemType}:999" && missingInfo.Count == 2,
+            $"ToUserItemInfo missing-row fallback mismatch for {itemType}:999");
+
+        Require(atlas541.GetItemIcon(itemType, 1)?.EndsWith($"/AddressableConvertAssets/Icon/Item/{expectedIcon}") == true
+                && atlas541.GetItemIcon(itemType, 999) == null,
+            $"AtlasManager.GetItemIcon mismatch for {itemType}");
+    }
+
+    // AutoRankUpCharacter must skip Star-element characters (whose SR->SR+ uses Item material, not duplicate cards) and characters missing from Master
+    Masters.CharacterTable.Load(MessagePackSerializer.ConvertFromJson("""
+        [
+          {"Id":142,"ElementType":7,"NameKey":"[Char142]","Name2Key":""},
+          {"Id":10,"ElementType":1,"NameKey":"[Char10]","Name2Key":""}
+        ]
+        """));
+    var (net, funcs) = CreateOfflineAccount();
+    var rankUpTargets = new List<string>();
+    ReplaceClient(net, "_httpClient", new HttpClient(new Handler(async (req, _) =>
+    {
+        if (req.RequestUri!.AbsolutePath.EndsWith("character/rankUp"))
+        {
+            var body = MessagePackSerializer.Deserialize<CharacterApi.RankUpRequest>(await req.Content!.ReadAsByteArrayAsync());
+            rankUpTargets.AddRange(body.RankUpList.Select(x => x.TargetGuid));
+            return MsgPackReply(new CharacterApi.RankUpResponse { UserSyncData = new UserSyncData() });
+        }
+        throw new InvalidOperationException($"Unexpected request {req.RequestUri}");
+    })));
+    funcs.UserSyncData.UserCharacterDtoInfos =
+    [
+        new UserCharacterDtoInfo { Guid = "star-1", CharacterId = 142, RarityFlags = CharacterRarityFlags.SR, Level = 1 },
+        new UserCharacterDtoInfo { Guid = "star-2", CharacterId = 142, RarityFlags = CharacterRarityFlags.SR, Level = 1 },
+        new UserCharacterDtoInfo { Guid = "missing-1", CharacterId = 999, RarityFlags = CharacterRarityFlags.SR, Level = 1 },
+        new UserCharacterDtoInfo { Guid = "missing-2", CharacterId = 999, RarityFlags = CharacterRarityFlags.SR, Level = 1 },
+        new UserCharacterDtoInfo { Guid = "blue-1", CharacterId = 10, RarityFlags = CharacterRarityFlags.SR, Level = 1 },
+        new UserCharacterDtoInfo { Guid = "blue-2", CharacterId = 10, RarityFlags = CharacterRarityFlags.SR, Level = 1 }
+    ];
+    funcs.UserSyncData.UserLevelLinkMemberDtoInfos = [];
+    await funcs.AutoRankUpCharacter();
+    Require(rankUpTargets.SequenceEqual(["blue-1"]),
+        $"AutoRankUpCharacter should skip Star-element and missing-Master characters, got [{string.Join(", ", rankUpTargets)}]");
+}
+
 static Task CheckExecutionLogClear()
 {
     var (_, funcs) = CreateOfflineAccount();
@@ -2853,7 +3146,7 @@ static async Task CheckStartupAndAccountEmptyState()
     }
 
     // 3. Zero-account AccountManagement renders empty hint instead of an empty MudList; with an account it renders the list.
-    var auth = new Writable<AuthOption>(new() { AuthUrl = "https://offline.invalid/api/", AppVersion = "5.3.0", Accounts = [] });
+    var auth = new Writable<AuthOption>(new() { AuthUrl = "https://offline.invalid/api/", AppVersion = "5.4.1", Accounts = [] });
     var config = new Writable<GameConfig>(new());
     using var net0 = Construct<MementoNetworkManager>(auth, config, NullLogger<MementoNetworkManager>.Instance);
     using var funcs0 = Construct<MementoMoriFuncs>(auth, config, NullLogger<MementoMoriFuncs>.Instance);
