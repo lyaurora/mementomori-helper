@@ -19,6 +19,8 @@ namespace MementoMori.Ortega.Share.Enums
 		[Description("青紫")]
 		BluePurple,
 		[Description("赤")]
-		Red
+		Red,
+		BlueGreen = 8,
+		Slate = 9,
 	}
 }

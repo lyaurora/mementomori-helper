@@ -340,5 +340,11 @@ namespace MementoMori.Ortega.Share.Enums
         SealedChestSilverUseCount = 8040200,
         SealedChestGoldUseCount = 8040300,
         GachaCharaOrEquipmentDrawCount = 15010500,
+        LocalRaidVictory1UnitStarType = 13010217,
+        LocalRaidVictory2UnitStarType = 13010227,
+        LocalRaidVictory3UnitStarType = 13010237,
+        LocalRaidVictory4UnitStarType = 13010247,
+        LocalRaidVictory5UnitStarType = 13010257,
+        RecyclePointTradeCount = 30010100,
     }
 }

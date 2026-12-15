@@ -9,7 +9,10 @@ public enum ShopPayType
     ApplePay = 27,
     AmazonPay = 38,
     PayPay = 45,
-    AuPayNet = 49,
     GooglePay = 200,
     StripeCreditCard = 300,
+    MerPay = 43,
+    AuPayWebFlow = 49,
+    AeonPay = 58,
+    Atokara = 60,
 }

@@ -120,5 +120,8 @@ namespace MementoMori.Ortega.Share.Enums
         [Description("Webクリスタル")]
         WebCrystal = 2001,
         UnionMissionTicket = 57,
+        StarMaterial = 53,
+        FunctionTicket = 55,
+        RecyclePoint = 58,
 	}
 }

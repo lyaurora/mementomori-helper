@@ -14,6 +14,8 @@ namespace MementoMori.Ortega.Share.Data.ApiInterface.Present
 
         public List<PresentItem> ResultItems { get; set; }
 
+        public List<PresentResultItem> PresentResultItems { get; set; }
+
         public List<UserPresentDtoInfo> UpsertPresentDtoInfoList { get; set; }
 
         public UserSyncData UserSyncData { get; set; }

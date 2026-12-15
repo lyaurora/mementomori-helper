@@ -14,6 +14,7 @@ namespace MementoMori.Ortega.Share.Enums
 		[Description("カムバック日からの経過日数")]
 		ComeBack,
 		[Description("表示条件を満たしてからの経過日数(満たしてからn日目の23:59:59まで表示) ※PlayerId作成後経過日数条件のみ")]
-		MeetCreatePlayerCondition
+		MeetCreatePlayerCondition,
+		EmberCollection = 5,
 	}
 }

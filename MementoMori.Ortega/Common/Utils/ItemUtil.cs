@@ -46,6 +46,9 @@ namespace MementoMori.Ortega.Common.Utils
                 case ItemType.UnlockPanelGridItem:
                 case ItemType.PanelUnlockItem:
                 case ItemType.MusicTicket:
+                case ItemType.StarMaterial:
+                case ItemType.FunctionTicket:
+                case ItemType.RecyclePoint:
                     return Name(Masters.ItemTable.GetByItemTypeAndItemId(itemType, itemId)?.NameKey);
                 case ItemType.Equipment:
                 {
@@ -143,6 +146,9 @@ namespace MementoMori.Ortega.Common.Utils
                 case ItemType.UnlockPanelGridItem:
                 case ItemType.PanelUnlockItem:
                 case ItemType.MusicTicket:
+                case ItemType.StarMaterial:
+                case ItemType.FunctionTicket:
+                case ItemType.RecyclePoint:
                     return Masters.ItemTable.GetByItemTypeAndItemId(itemType, itemId)?.ItemRarityFlags.ToString() ?? missing;
                 case ItemType.Equipment:
                     return Masters.EquipmentTable.GetById(itemId)?.RarityFlags.ToString() ?? missing;

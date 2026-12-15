@@ -189,5 +189,10 @@ namespace MementoMori.Ortega.Share.Enums
 		LockEquipmentElementTower,
         EquipmentSpecifyReinforceLevel = 640,
         UnionMission = 650,
+        BattleAutoQuickTicket = 630,
+        GachaRecycle = 660,
+        EmberCollection = 670,
+        BulkUseItemShardReversion = 680,
+        EquipmentSortOrderSwitch = 690,
     }
 }

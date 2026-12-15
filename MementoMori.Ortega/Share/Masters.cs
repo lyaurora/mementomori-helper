@@ -110,6 +110,8 @@ public static class Masters
 
     public static ElementBonusTable ElementBonusTable { get; } = new();
 
+    public static EmberCollectionTable EmberCollectionTable { get; } = new();
+
     public static EquipmentCompositeTable EquipmentCompositeTable { get; } = new();
 
     public static EquipmentEvolutionTable EquipmentEvolutionTable { get; } = new();
@@ -137,6 +139,8 @@ public static class Masters
     public static EquipmentTable EquipmentTable { get; } = new();
 
     public static ErrorCodeTable ErrorCodeTable { get; } = new();
+
+    public static FeatureRedirectSettingsTable FeatureRedirectSettingsTable { get; } = new();
 
     public static FriendCampaignTable FriendCampaignTable { get; } = new();
 
@@ -343,6 +347,7 @@ public static class Masters
             DungeonBattleGuestTable,
             DungeonBattleRelicTable,
             ElementBonusTable,
+            EmberCollectionTable,
             EquipmentCompositeTable,
             EquipmentEvolutionTable,
             EquipmentExclusiveEffectTable,
@@ -357,6 +362,7 @@ public static class Masters
             EquipmentSynchroGroupTable,
             EquipmentTable,
             ErrorCodeTable,
+            FeatureRedirectSettingsTable,
             FriendCampaignTable,
             FriendMissionTable,
             GachaCaseTable,

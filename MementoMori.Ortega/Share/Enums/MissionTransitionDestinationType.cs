@@ -104,5 +104,6 @@ namespace MementoMori.Ortega.Share.Enums
         WebStoreGuidanceGetWebCrystal = 604,
         MiningQuest = 2901,
         ItemBoxConsumption = 804,
+        RecyclePoint = 3001,
     }
 }

@@ -106,5 +106,9 @@ namespace MementoMori.Ortega.Share.Enums
 		[Description("フレンド")]
 		Friend = 4,
         WebStoreDescription = 350,
+        ShardReversion = 161,
+        GachaRecycle = 370,
+        EmberCollection = 380,
+        ItemBoxConsumption = 390,
     }
 }

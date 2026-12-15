@@ -3,6 +3,7 @@ using MementoMori.Ortega.ServerLib.Models.MySql.Dto;
 using MementoMori.Ortega.Share.Data.Chat;
 using MementoMori.Ortega.Share.Data.ChatShop;
 using MementoMori.Ortega.Share.Data.DtoInfo;
+using MementoMori.Ortega.Share.Data.EmberCollection;
 using MementoMori.Ortega.Share.Data.Equipment;
 using MementoMori.Ortega.Share.Data.IconEffect;
 using MementoMori.Ortega.Share.Data.Item;
@@ -32,6 +33,8 @@ public class UserSyncData
     public List<string> DeletedCharacterGuidList { get; set; }
 
     public List<string> DeletedEquipmentGuidList { get; set; }
+
+    public EmberCollectionSyncData EmberCollectionSyncData { get; set; }
 
     public bool? ExistUnconfirmedRetrieveItemHistory { get; set; }
 
@@ -190,6 +193,14 @@ public class UserSyncData
             UserCharacterDtoInfos = UserCharacterDtoInfos?.Where(d => !userSyncData.DeletedCharacterGuidList.Contains(d.Guid)).ToList();
         if (userSyncData.DeletedEquipmentGuidList.IsNotNullOrEmpty())
             UserEquipmentDtoInfos = UserEquipmentDtoInfos?.Where(d => !userSyncData.DeletedEquipmentGuidList.Contains(d.Guid)).ToList();
+        if (userSyncData.EmberCollectionSyncData != null)
+            EmberCollectionSyncData = new EmberCollectionSyncData
+            {
+                TotalPoint = userSyncData.EmberCollectionSyncData.TotalPoint,
+                IsTransitioned = userSyncData.EmberCollectionSyncData.IsTransitioned,
+                LastTransitionPoint = userSyncData.EmberCollectionSyncData.LastTransitionPoint,
+                ReceivedRewardIdList = userSyncData.EmberCollectionSyncData.ReceivedRewardIdList?.ToList()
+            };
         if (userSyncData.UserEquipmentStatusDtoInfo != null) UserEquipmentStatusDtoInfo = userSyncData.UserEquipmentStatusDtoInfo;
         if (userSyncData.ExistVipDailyGift != null) ExistVipDailyGift = userSyncData.ExistVipDailyGift;
         if (userSyncData.GivenItemCountInfoList.IsNotNullOrEmpty())

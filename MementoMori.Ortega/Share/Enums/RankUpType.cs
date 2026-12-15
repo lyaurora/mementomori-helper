@@ -10,6 +10,8 @@ namespace MementoMori.Ortega.Share.Enums
 		[Description("同一属性")]
 		ElementType,
 		[Description("同じキャラクターID")]
-		SameName
+		SameName,
+		DefaultElement = 3,
+		Item = 4,
 	}
 }

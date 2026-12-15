@@ -17,6 +17,7 @@ namespace MementoMori.Ortega.Share.Enums
 		[Description("天")]
 		Light,
 		[Description("冥")]
-		Dark
+		Dark,
+		Star = 7,
 	}
 }

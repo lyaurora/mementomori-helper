@@ -26,12 +26,13 @@ namespace MementoMori.Ortega.Share.Enums
 		ChargeBonus,
 		[Description("ゲリラパック")]
 		GuerrillaPack,
-		[Description("ミッションパス")]
-		MissionPass,
+		[Description("種火パック")]
+		EmberPack = 12,
 		[Description("Webストア")]
-		WebStore,
+		WebStore = 13,
 		[Description("全検索")]
 		AllSearch = 99,
         WebStoreGuidancePanel = 14,
+        EmberCollection = 3,
     }
 }

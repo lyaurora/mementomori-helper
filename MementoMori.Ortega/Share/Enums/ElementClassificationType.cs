@@ -10,6 +10,7 @@ namespace MementoMori.Ortega.Share.Enums
 		[Description("基本属性")]
 		DefaultElement,
 		[Description("特殊属性")]
-		SpecialElement
+		SpecialElement,
+		StarElement = 3,
 	}
 }

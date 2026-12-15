@@ -8,6 +8,7 @@ namespace MementoMori.Ortega.Share.Enums
 		[Description("販売")]
 		Sell,
 		[Description("ゴールド交換")]
-		GoldExchange
+		GoldExchange,
+		RecyclePointTradeCountIncreaseTicket = 2,
 	}
 }
