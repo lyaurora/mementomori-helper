@@ -56,7 +56,7 @@ public partial class MementoMoriFuncs
         async Task RankUp(CharacterRarityFlags rarityFlags, int count, Action<string> log)
         {
             var rGroup = UserSyncData.UserCharacterDtoInfos
-                .Where(d => (d.RarityFlags & rarityFlags) != 0)
+                .Where(d => (d.RarityFlags & rarityFlags) != 0 && CharacterTable.GetById(d.CharacterId) is { ElementType: not ElementType.Star })
                 .GroupBy(d => d.CharacterId)
                 .ToList();
             // 锁定或在等级链接里的角色只能做目标，不能做素材

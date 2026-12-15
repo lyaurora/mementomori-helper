@@ -7,6 +7,7 @@
 @using System.Globalization
 @using MementoMori.Ortega.Common.Utils
 @using MementoMori.Ortega.Share.Data.Item
+@using MementoMori.Ortega.Share.Enums
 @using MementoMori.Ortega.Share.Extensions
 
 @* MudDialog root: its focus trap takes focus, keeps Tab inside and lets Esc reach the dialog. *@
@@ -122,7 +123,7 @@
                         {
                             <tr>
                                 <td>@itemRate.Item.GetItemName() × @itemRate.Item.ItemCount</td>
-                                <td class="gacha-detail-rarity">@TextResourceTable.Get(itemRate.CharacterRarityFlags)</td>
+                                <td class="gacha-detail-rarity">@(itemRate.CharacterRarityFlags == CharacterRarityFlags.None ? "—" : TextResourceTable.Get(itemRate.CharacterRarityFlags))</td>
                                 <td class="gacha-detail-rate">@itemRate.LotteryRate.ToString("P")</td>
                             </tr>
                         }
@@ -141,7 +142,7 @@
                         {
                             <tr>
                                 <td>@itemRate.Item.GetItemName() × @itemRate.Item.ItemCount</td>
-                                <td class="gacha-detail-rarity">@TextResourceTable.Get(itemRate.CharacterRarityFlags)</td>
+                                <td class="gacha-detail-rarity">@(itemRate.CharacterRarityFlags == CharacterRarityFlags.None ? "—" : TextResourceTable.Get(itemRate.CharacterRarityFlags))</td>
                                 <td class="gacha-detail-rate">@itemRate.LotteryRate.ToString("P")</td>
                             </tr>
                         }

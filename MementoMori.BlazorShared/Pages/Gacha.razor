@@ -212,7 +212,7 @@
             {
                 GachaSelectListType.Destiny => "[GachaDestinyCharacterSettingTitle]",
                 GachaSelectListType.StarsGuidance => "[GachaStarsGuidanceCharacterSettingTitle]",
-                GachaSelectListType.SelectablePickUp or GachaSelectListType.SpecialSelectablePickUp => "[GachaSelectablePickUpCharacterSettingTitle]",
+                GachaSelectListType.SelectablePickUp or GachaSelectListType.SpecialSelectablePickUp or GachaSelectListType.StarElementTypePickUp => "[GachaSelectablePickUpCharacterSettingTitle]",
                 _ => "[GachaSelectListSettingTitle]",
             });
             var dialog = await DialogService.ShowAsync<GachaSelectDialog>(title, parameters, new DialogOptions {CloseButton = true, CloseOnEscapeKey = true, FullWidth = true, MaxWidth = MaxWidth.Small});

@@ -42,7 +42,7 @@
         }
         @if (!string.IsNullOrEmpty(element))
         {
-            <img class="icon-element" src="@element" loading="lazy" decoding="async"/>
+            <img class="icon-element" @key="element" src="@element" loading="lazy" decoding="async" onerror="this.style.display='none'"/>
         }
         @if (UserCharacterInfo.RarityFlags > CharacterRarityFlags.LR)
         {

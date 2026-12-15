@@ -158,7 +158,10 @@
                     ItemType.EquipmentRarityCrystal,
                     ItemType.ExchangePlaceItem,
                     ItemType.EventExchangePlaceItem,
-                    ItemType.EquipmentSetMaterial
+                    ItemType.EquipmentSetMaterial,
+                    ItemType.StarMaterial,
+                    ItemType.FunctionTicket,
+                    ItemType.RecyclePoint
                 };
                 var materials = (ViewModel.UserSyncData?.UserItemDtoInfo ?? [])
                     .Where(d => types.Contains(d.ItemType) && d.ItemCount > 0)
