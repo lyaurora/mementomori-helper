@@ -6,45 +6,45 @@
         <ResourceDictionary>
             <!-- Palette tokens aligned with BlazorShared MainLayout (Light / Dark) -->
             <Color x:Key="PageBackgroundLight">#F3EEE7</Color>
-            <Color x:Key="PageBackgroundDark">#131312</Color>
+            <Color x:Key="PageBackgroundDark">#2D2A27</Color>
 
             <Color x:Key="SurfaceLight">#FFFDFA</Color>
-            <Color x:Key="SurfaceDark">#1E1E1C</Color>
+            <Color x:Key="SurfaceDark">#393530</Color>
 
             <Color x:Key="SurfaceMutedLight">#F6F0E8</Color>
-            <Color x:Key="SurfaceMutedDark">#272624</Color>
+            <Color x:Key="SurfaceMutedDark">#34302C</Color>
 
             <Color x:Key="DividerLight">#E7DDD0</Color>
-            <Color x:Key="DividerDark">#2E2D2A</Color>
+            <Color x:Key="DividerDark">#49433D</Color>
 
             <SolidColorBrush x:Key="CardBorderLightBrush" Color="#E3D7C8" />
-            <SolidColorBrush x:Key="CardBorderDarkBrush" Color="#2E2D2A" />
+            <SolidColorBrush x:Key="CardBorderDarkBrush" Color="#4F4942" />
 
             <Color x:Key="AccentLight">#A9530F</Color>
-            <Color x:Key="AccentDark">#E89B54</Color>
+            <Color x:Key="AccentDark">#F0A45C</Color>
 
             <Color x:Key="AccentSoftLight">#F3E7DC</Color>
-            <Color x:Key="AccentSoftDark">#35271C</Color>
+            <Color x:Key="AccentSoftDark">#514233</Color>
 
             <Color x:Key="AccentContrastLight">#FFFFFF</Color>
-            <Color x:Key="AccentContrastDark">#1B1208</Color>
+            <Color x:Key="AccentContrastDark">#1E1308</Color>
 
             <Color x:Key="TextPrimaryLight">#2A231C</Color>
-            <Color x:Key="TextPrimaryDark">#ECEAE4</Color>
+            <Color x:Key="TextPrimaryDark">#F7F3EC</Color>
 
             <Color x:Key="TextSecondaryLight">#62574A</Color>
-            <Color x:Key="TextSecondaryDark">#A8A49C</Color>
+            <Color x:Key="TextSecondaryDark">#CEC6BB</Color>
 
             <Color x:Key="TextMutedLight">#76695B</Color>
-            <Color x:Key="TextMutedDark">#9C9890</Color>
+            <Color x:Key="TextMutedDark">#BEB6AA</Color>
 
             <Color x:Key="ErrorLight">#B23A2E</Color>
-            <Color x:Key="ErrorDark">#EB7D72</Color>
+            <Color x:Key="ErrorDark">#F79B91</Color>
             <SolidColorBrush x:Key="ErrorLightBrush" Color="#B23A2E" />
-            <SolidColorBrush x:Key="ErrorDarkBrush" Color="#EB7D72" />
+            <SolidColorBrush x:Key="ErrorDarkBrush" Color="#F79B91" />
 
             <Color x:Key="ErrorSoftLight">#FBECEB</Color>
-            <Color x:Key="ErrorSoftDark">#331F1D</Color>
+            <Color x:Key="ErrorSoftDark">#48322E</Color>
 
             <SolidColorBrush x:Key="ShadowBrush" Color="#000000" />
 

@@ -24,7 +24,7 @@ public class MainActivity : MauiAppCompatActivity, AndroidView.IOnApplyWindowIns
 {
     private const int RequestPostNotifications = 1002;
     private static readonly AndroidColor LightBgColor = AndroidColor.Rgb(0xF3, 0xEE, 0xE7);
-    private static readonly AndroidColor DarkBgColor = AndroidColor.Rgb(0x13, 0x13, 0x12);
+    private static readonly AndroidColor DarkBgColor = AndroidColor.Rgb(0x2D, 0x2A, 0x27);
     private static WeakReference<MainActivity>? _currentActivity;
 
     private AndroidView? _contentRoot;

@@ -11,7 +11,7 @@ namespace MementoMori.Maui
         private const int MaxStartupLogs = 40;
         private static readonly TimeSpan UiReadyTimeout = TimeSpan.FromSeconds(8);
         private static readonly Color PageBackgroundLight = Color.FromArgb("#F3EEE7");
-        private static readonly Color PageBackgroundDark = Color.FromArgb("#131312");
+        private static readonly Color PageBackgroundDark = Color.FromArgb("#2D2A27");
 
         private readonly List<string> _logs = new();
         private readonly CancellationTokenSource _detachCts = new();

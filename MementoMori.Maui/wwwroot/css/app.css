@@ -6,7 +6,7 @@ html,
 
 html[data-theme="dark"],
 html[data-theme="dark"] .maui-boot {
-    background: #131312;
+    background: #2D2A27;
 }
 
 .maui-boot {
@@ -29,10 +29,10 @@ html[data-theme="dark"] .maui-boot {
 }
 
 html[data-theme="dark"] #blazor-error-ui {
-    background: #1E1E1C;
-    color: #ECEAE4;
-    border-top-color: #2E2D2A;
-    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.5);
+    background: #393530;
+    color: #F7F3EC;
+    border-top-color: #4F4942;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35);
 }
 
 #blazor-error-ui .reload {
@@ -43,7 +43,7 @@ html[data-theme="dark"] #blazor-error-ui {
 }
 
 html[data-theme="dark"] #blazor-error-ui .reload {
-    color: var(--mud-palette-primary, #E89B54);
+    color: var(--mud-palette-primary, #F0A45C);
 }
 
 #blazor-error-ui .dismiss {
