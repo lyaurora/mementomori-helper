@@ -9,16 +9,37 @@
     --app-selected-background: color-mix(in srgb, var(--mud-palette-primary) 12%, var(--mud-palette-surface));
     --app-accent-soft: var(--app-selected-background);
     --app-surface-2: var(--mud-palette-background-gray);
+    --app-surface-recessed: var(--mud-palette-background-gray);
+    --app-surface-input: var(--mud-palette-surface);
+    --app-surface-inset: var(--mud-palette-background-gray);
+    --app-surface-raised: var(--mud-palette-background-gray);
+    --app-surface-overlay: var(--mud-palette-surface);
+    --app-recessed-line: transparent;
+    --app-inset-line: transparent;
+    --app-control-line: var(--mud-palette-lines-default);
+    --app-primary-ink: var(--mud-palette-primary);
 }
 html[data-theme="dark"] {
-    --app-card-line: rgba(255,250,244,.075);
-    --app-card-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 12px 28px -16px rgb(0 0 0 / .65);
-    --app-overlay-shadow: 0 16px 40px -14px rgb(0 0 0 / .7), 0 2px 6px rgb(0 0 0 / .2);
-    --app-text-3: #9C9890;
-    --app-dot: #FF6B5B;
-    --app-selected-background: color-mix(in srgb, var(--mud-palette-primary) 14%, var(--mud-palette-surface));
-    --app-accent-soft: var(--app-selected-background);
-    --app-surface-2: var(--mud-palette-background-gray);
+    --app-card-line: #4F4942;
+    --app-card-shadow: 0 2px 6px rgb(0 0 0 / .16), 0 12px 26px -14px rgb(0 0 0 / .34);
+    --app-overlay-shadow: 0 20px 44px -12px rgb(0 0 0 / .48), 0 3px 10px rgb(0 0 0 / .22);
+    --app-text-3: #BEB6AA;
+    --app-dot: #FF7B6B;
+    --app-selected-background: #514233;
+    --app-accent-soft: #514233;
+    --app-surface-recessed: #433E38;
+    --app-surface-input: #302C28;
+    --app-surface-inset: #34302C;
+    --app-surface-raised: #4C4640;
+    --app-surface-overlay: #433E38;
+    --app-surface-2: var(--app-surface-recessed);
+    --app-recessed-line: #524C45;
+    --app-inset-line: #4A443E;
+    --app-control-line: #635C53;
+    --app-primary-ink: #FFD6AA;
+    --app-primary-solid: #E8994F;
+    --app-primary-solid-hover: #F0A45C;
+    --app-primary-solid-ink: #1E1308;
 }
 * { scrollbar-width: thin; scrollbar-color: var(--mud-palette-lines-inputs) transparent; }
 body { background: var(--mud-palette-background); color: var(--mud-palette-text-primary); font-family: var(--mud-typography-default-family); }
@@ -55,9 +76,19 @@ button, input, textarea, select { font-family: inherit; }
 .app-brand-icon { flex: none; width: 36px; height: 36px; object-fit: contain; }
 .app-nav .mud-typography-h5 { font-size: 1rem; font-weight: 700; line-height: 1.2; color: var(--mud-palette-text-primary); }
 .app-nav .mud-typography-h5 small { display: block; margin-top: 2px; font-size: .75rem; font-weight: 400; letter-spacing: .04em; color: var(--app-text-3); }
-.app-nav .mud-nav-link { align-items: center; width: calc(100% - 24px); min-height: 42px; margin: 2px 12px; padding: 0 12px; border-radius: 12px; font-weight: 500; transition: background-color .15s, color .15s; }
-.app-nav .mud-nav-link.active { font-weight: 600; color: color-mix(in srgb, var(--mud-palette-primary) 86%, #000); background: color-mix(in srgb, var(--mud-palette-primary) 11%, var(--mud-palette-drawer-background)); }
-html[data-theme="dark"] .app-nav .mud-nav-link.active { color: var(--mud-palette-primary); background: color-mix(in srgb, var(--mud-palette-primary) 16%, var(--mud-palette-drawer-background)); }
+.app-nav .mud-nav-link { position: relative; align-items: center; width: calc(100% - 24px); min-height: 42px; margin: 2px 12px; padding: 0 12px; border-radius: 12px; font-weight: 500; transition: background-color .15s, color .15s; }
+.app-nav .mud-navmenu.mud-navmenu-default .mud-nav-link.active:not(.mud-nav-link-disabled),
+.app-nav .mud-navmenu.mud-navmenu-default .mud-nav-link.active:not(.mud-nav-link-disabled):is(:hover, :focus-visible, :active):not(.mud-nav-link-disabled) {
+    font-weight: 600 !important;
+    color: color-mix(in srgb, var(--mud-palette-primary) 86%, #000);
+    background-color: color-mix(in srgb, var(--mud-palette-primary) 11%, var(--mud-palette-drawer-background));
+}
+html[data-theme="dark"] .app-nav .mud-navmenu.mud-navmenu-default .mud-nav-link.active:not(.mud-nav-link-disabled),
+html[data-theme="dark"] .app-nav .mud-navmenu.mud-navmenu-default .mud-nav-link.active:not(.mud-nav-link-disabled):is(:hover, :focus-visible, :active):not(.mud-nav-link-disabled) {
+    color: var(--app-primary-ink);
+    background-color: #493D31;
+}
+html[data-theme="dark"] .app-nav .mud-nav-link.active::before { content: ""; position: absolute; left: 1px; top: 10px; bottom: 10px; width: 3px; border-radius: 999px; background: var(--mud-palette-primary); }
 .app-nav .mud-nav-link-icon { width: 20px; height: 20px; }
 .app-nav .mud-nav-link.active .mud-nav-link-icon { color: inherit; }
 .app-content { padding: 28px; container-type: inline-size; container-name: app-main; }
@@ -91,8 +122,9 @@ html[data-theme="dark"] .app-nav .mud-nav-link.active { color: var(--mud-palette
 }
 .app-content .panel-title > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
 .app-content .panel-title-icon { flex-shrink: 0; width: 30px; height: 30px; padding: 6.5px; border-radius: 10px; background: var(--app-selected-background); color: var(--mud-palette-primary); }
-.app-content .panel-scope { display: inline-flex; align-items: center; gap: 4px; max-width: 160px; height: 22px; padding: 0 8px; overflow: hidden; border-radius: 999px; background: var(--mud-palette-background-gray); color: var(--app-text-3); font-size: .71875rem; font-weight: 600; letter-spacing: 0; white-space: nowrap; text-overflow: ellipsis; vertical-align: middle; }
-.app-content .panel-scope.is-account { background: var(--app-selected-background); color: var(--mud-palette-primary); }
+.app-content .panel-scope { display: inline-flex; align-items: center; gap: 4px; max-width: 160px; height: 22px; padding: 0 8px; overflow: hidden; border-radius: 999px; background: var(--app-surface-raised); color: var(--app-text-3); font-size: .71875rem; font-weight: 600; letter-spacing: 0; white-space: nowrap; text-overflow: ellipsis; vertical-align: middle; }
+.app-content .panel-scope.is-account { background: var(--app-selected-background); color: var(--app-primary-ink); }
+html[data-theme="dark"] .app-content .panel-scope:not(.is-account) { color: var(--mud-palette-text-secondary); }
 .app-content .panel-scope .player-avatar { border: 0; border-radius: 50%; margin-inline-start: -5px; }
 .app-content .mud-card-content { padding: 16px 22px 22px; line-height: 1.6; }
 .app-content .mud-card-actions { padding: 0 22px 22px; }
@@ -108,10 +140,10 @@ html[data-theme="dark"] .app-nav .mud-nav-link.active { color: var(--mud-palette
     transition: background-color .15s, box-shadow .15s, color .15s;
 }
 .app-content .mud-button-filled-default, .mud-dialog .mud-button-filled-default {
-    background: var(--mud-palette-background-gray);
+    background: var(--app-surface-raised);
 }
 .app-content .mud-button-text-default, .mud-dialog .mud-button-text-default { color: var(--mud-palette-text-secondary); font-weight: 500; }
-.app-content .mud-button-outlined-default, .mud-dialog .mud-button-outlined-default { border-color: var(--mud-palette-lines-default); }
+.app-content .mud-button-outlined-default:not(:disabled), .mud-dialog .mud-button-outlined-default:not(:disabled) { border-color: var(--app-control-line); }
 :is(.app-content, .mud-dialog) .mud-button:not(.mud-icon-button) { min-height: 36px; padding-inline: 14px; align-items: center; }
 :is(.app-content, .mud-dialog) .mud-button[class*="-size-small"]:not(.mud-icon-button) { min-height: 32px; padding-inline: 12px; }
 @media (pointer: coarse) { :is(.app-content, .mud-dialog) :is(.mud-button, .mud-button[class*="-size-small"]):not(.mud-icon-button) { min-height: 40px; } }
@@ -187,7 +219,7 @@ html[data-theme="dark"] .app-nav .mud-nav-link.active { color: var(--mud-palette
 .settings-toggle .mud-switch .mud-switch-span { margin: 0; }
 .settings-toggle .mud-switch > .mud-typography { min-width: 0; flex: 1; text-align: start; overflow-wrap: anywhere; line-height: 1.45; }
 .settings-toggle-list .master-toggle { width: calc(100% + 1.5rem); max-width: none; margin-inline: -.75rem; }
-.settings-toggle-list .master-toggle .mud-switch { padding: .6rem .75rem; background: var(--mud-palette-background-gray); border: 1px solid var(--mud-palette-lines-default); border-radius: 14px; font-weight: 600; }
+.settings-toggle-list .master-toggle .mud-switch { padding: .6rem .75rem; background: var(--app-surface-recessed); border: 1px solid var(--mud-palette-lines-default); border-radius: 14px; font-weight: 600; }
 .settings-toggle-divider { margin: .55rem 0 .25rem; border-color: var(--mud-palette-lines-default); opacity: 1; }
 .settings-group-label { margin: .85rem 0 .15rem; font-size: .71875rem; font-weight: 650; letter-spacing: .04em; color: var(--app-text-3); }
 .settings-group-label:first-child { margin-top: .25rem; }
@@ -233,16 +265,17 @@ html[data-theme="dark"] .app-nav .mud-nav-link.active { color: var(--mud-palette
     font: inherit; font-size: .8125rem; font-weight: 500; line-height: 1.2; color: var(--mud-palette-text-secondary);
     cursor: pointer; transition: background-color .15s, color .15s;
 }
-html[data-theme="dark"] .app-choice, html[data-theme="dark"] .setting-choice-group .setting-choice { border-color: var(--mud-palette-lines-inputs); }
+html[data-theme="dark"] .app-choice, html[data-theme="dark"] .setting-choice-group .setting-choice { border-color: var(--app-control-line); background: var(--app-surface-input); }
 .setting-choice-group .setting-choice { position: relative; flex: 1 1 5rem; }
 .setting-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
 .setting-choice > span { white-space: nowrap; }
-:is(.app-choice[aria-pressed="true"], .app-choice[aria-checked="true"], .setting-choice:has(input:checked)) { border-color: transparent; background: var(--app-selected-background); color: var(--mud-palette-primary); box-shadow: none; }
+:is(.app-choice[aria-pressed="true"], .app-choice[aria-checked="true"], .setting-choice:has(input:checked)) { border-color: transparent; background: var(--app-selected-background); color: var(--app-primary-ink); box-shadow: none; }
+html[data-theme="dark"] :is(.app-choice[aria-pressed="true"], .app-choice[aria-checked="true"], .setting-choice:has(input:checked)) { background: #514233; border-color: #84674B; font-weight: 600; }
 .setting-choice:has(input:focus-visible) { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
 .app-choice:disabled { opacity: .45; cursor: not-allowed; }
-.app-pick { position: relative; border: 1px solid var(--mud-palette-lines-default); border-radius: 14px; background: var(--mud-palette-background-gray); color: var(--mud-palette-text-primary); font: inherit; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.app-pick { position: relative; border: 1px solid var(--mud-palette-lines-default); border-radius: 14px; background: var(--app-surface-recessed); color: var(--mud-palette-text-primary); font: inherit; cursor: pointer; transition: background-color .15s, border-color .15s; }
 .app-pick:disabled { opacity: .45; cursor: not-allowed; }
-.app-pick[aria-pressed="true"] { border-color: color-mix(in srgb, var(--mud-palette-primary) 30%, transparent); background: var(--app-selected-background); color: var(--mud-palette-primary); font-weight: 500; box-shadow: none; }
+.app-pick[aria-pressed="true"] { border-color: color-mix(in srgb, var(--mud-palette-primary) 30%, transparent); background: var(--app-selected-background); color: var(--app-primary-ink); font-weight: 500; box-shadow: none; }
 .app-pick[aria-pressed="true"]::after { content: "\2713"; position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); font-size: 11px; font-weight: 700; line-height: 1; }
 @media (hover: hover) and (pointer: fine) {
     .app-choice:not(:disabled):not([aria-pressed="true"]):not([aria-checked="true"]):hover, .setting-choice:not(:has(input:checked)):hover { background: var(--mud-palette-action-default-hover); color: var(--mud-palette-text-primary); }
@@ -295,7 +328,8 @@ html[data-theme="dark"] .app-choice, html[data-theme="dark"] .setting-choice-gro
     white-space: normal;
     transition: background-color .15s, color .15s;
 }
-:is(.app-content, .mud-dialog) .mud-tabs:not(.mud-tabs-vertical) > .mud-tabs-tabbar .mud-tab.mud-tab-active { color: var(--mud-palette-primary); background: var(--app-selected-background); font-weight: 500; }
+:is(.app-content, .mud-dialog) .mud-tabs:not(.mud-tabs-vertical) > .mud-tabs-tabbar .mud-tab.mud-tab-active { color: var(--app-primary-ink); background: var(--app-selected-background); font-weight: 500; }
+html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-tabs:not(.mud-tabs-vertical) > .mud-tabs-tabbar .mud-tab.mud-tab-active { background: #514233; font-weight: 600; box-shadow: inset 0 0 0 1px #84674B; }
 :is(.app-content, .mud-dialog) .mud-tabs:not(.mud-tabs-vertical) > .mud-tabs-tabbar .mud-tab-slider { display: none; }
 :is(.app-content, .mud-dialog) .mud-tabs:not(.mud-tabs-vertical) > .mud-tabs-tabbar .mud-tabs-scroll-button { display: none; }
 :is(.app-content, .mud-dialog) .mud-tabs.character-equipment-tabs:not(.mud-tabs-vertical) > .mud-tabs-tabbar { width: 100%; }
@@ -349,7 +383,7 @@ html[data-theme="dark"] .app-choice, html[data-theme="dark"] .setting-choice-gro
 .app-content .mud-table-root, .app-content .mud-simple-table { font-variant-numeric: tabular-nums; }
 .app-content .mud-card .mud-table, .app-content .mud-card .mud-simple-table { box-shadow: none; border-radius: 12px; background: transparent; }
 .app-content .mud-table-head .mud-table-cell, .app-content .mud-simple-table thead th {
-    background: var(--mud-palette-background-gray);
+    background: var(--app-surface-recessed);
     color: var(--mud-palette-text-secondary);
     font-weight: 600;
 }
@@ -359,7 +393,7 @@ html[data-theme="dark"] .app-choice, html[data-theme="dark"] .setting-choice-gro
 .settings-cols { gap: 20px; }
 .settings-cols > .col { gap: 20px; }
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.tile { display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; padding: 10px 12px; border-radius: 14px; background: var(--mud-palette-background-gray); }
+.tile { display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; padding: 10px 12px; border-radius: 14px; background: var(--app-surface-recessed); box-shadow: inset 0 0 0 1px var(--app-recessed-line); }
 .tile-art { display: grid; place-items: center; flex: none; width: 36px; height: 36px; }
 .tile-art img, .entry-art img { width: 100%; height: 100%; object-fit: contain; }
 .tile-label { display: block; color: var(--app-text-3); font-size: .75rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -425,6 +459,7 @@ html[data-theme="dark"] .app-choice, html[data-theme="dark"] .setting-choice-gro
 .app-content .mud-chip-content { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .mud-popover, .mud-dialog {
     border: 1px solid var(--mud-palette-lines-default);
+    background: var(--app-surface-overlay);
     box-shadow: var(--app-overlay-shadow);
 }
 .mud-popover { border-radius: 12px; }
@@ -436,10 +471,15 @@ html[data-theme="dark"] .app-choice, html[data-theme="dark"] .setting-choice-gro
 .mud-popover .mud-list-item, .mud-popover .mud-menu-item { min-height: 38px; border-radius: .35rem; padding: .45rem .7rem; font-size: .875rem; }
 .mud-popover :is(.mud-list-item, .mud-menu-item) .mud-typography { font-size: .875rem; line-height: 1.5; }
 .mud-popover :is(.mud-list-item-text, .mud-menu-item-text) { min-width: 0; overflow-wrap: anywhere; }
-.mud-popover .mud-selected-item { background: var(--app-selected-background); color: var(--mud-palette-primary); font-weight: 500; }
+.mud-popover .mud-selected-item { background: var(--app-selected-background); color: var(--app-primary-ink); font-weight: 500; }
+html[data-theme="dark"] .mud-popover .mud-selected-item,
+html[data-theme="dark"] .mud-popover .mud-selected-item:is(:hover, :focus-visible, :active) {
+    background-color: var(--app-selected-background) !important;
+    color: var(--app-primary-ink) !important;
+}
 .mud-dialog .mud-dialog-title { border-bottom: 1px solid var(--mud-palette-lines-default); }
 /* Title stays put when a whole dialog scrolls (GachaDetail has no inner scroller); the close X is centred on it. */
-.mud-dialog .mud-dialog-title { position: sticky; top: 0; z-index: 2; background: var(--mud-palette-surface); }
+.mud-dialog .mud-dialog-title { position: sticky; top: 0; z-index: 2; background: var(--app-surface-overlay); }
 .mud-dialog .mud-dialog-title .mud-button-close { top: 50%; transform: translateY(-50%); }
 /* Actions share the 24px content inset, so the confirm button lines up with the fields. */
 .mud-dialog .mud-dialog-actions { padding: 12px 24px; border-top: 1px solid var(--mud-palette-lines-default); }
@@ -447,7 +487,7 @@ html[data-theme="dark"] .app-choice, html[data-theme="dark"] .setting-choice-gro
 @media (hover: hover) and (pointer: fine) {
     :is(.app-content, .mud-dialog) .mud-tabs:not(.mud-tabs-vertical) > .mud-tabs-tabbar .mud-tab:not(.mud-tab-active):hover { background: var(--mud-palette-action-default-hover); color: var(--mud-palette-text-primary); }
     .app-content .mud-button-filled-default:not(:disabled):hover, .mud-dialog .mud-button-filled-default:not(:disabled):hover {
-        background: color-mix(in srgb, var(--mud-palette-text-primary) 6%, var(--mud-palette-background-gray));
+        background: color-mix(in srgb, var(--mud-palette-text-primary) 6%, var(--app-surface-raised));
     }
     .app-content :is(button, a).mud-icon-button:not(:disabled):hover, .mud-dialog :is(button, a).mud-icon-button:not(:disabled):hover {
         background-color: var(--mud-palette-action-default-hover);
@@ -548,27 +588,113 @@ h1:focus-visible, .mud-dialog .fixed.pointer-events-none:focus-visible { outline
 .mud-popover:has(> .mud-list) { overflow: hidden; }
 /* MudBlazor fixes lists at 300px; in a short (landscape) viewport that covered the field and the app bar. */
 .mud-popover.mud-popover-open:has(> .mud-list) { max-height: min(300px, 38dvh) !important; }
-html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-button-filled-primary:not(:disabled):not(.chat-channel-btn), html[data-theme="dark"] .mud-message-box .mud-button-text-primary:not(:disabled) {
-    color: #F5B87B;
-    background: color-mix(in srgb, var(--mud-palette-primary) 17%, var(--mud-palette-surface));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 34%, transparent);
+html[data-theme="dark"] .app-header { border-bottom-color: #443F39; }
+html[data-theme="dark"] .app-nav { border-right-color: #443F39; }
+html[data-theme="dark"] .app-account-pill,
+html[data-theme="dark"] .app-segment,
+html[data-theme="dark"] .app-header .mud-input-outlined-border { border-color: var(--app-card-line); }
+html[data-theme="dark"] .app-header .mud-input { color: var(--mud-palette-text-primary); }
+html[data-theme="dark"] .app-segment .mud-icon-button[aria-pressed="true"] { color: var(--app-primary-ink); }
+/* Dark: step inset blocks gently below the overlay surface inside dialogs so wells stay distinct without black holes. */
+html[data-theme="dark"] .mud-dialog {
+    --app-surface-recessed: var(--app-surface-inset);
+    --app-surface-2: var(--app-surface-inset);
+    --app-recessed-line: var(--app-inset-line);
+}
+/* Dark: crisp header anchor line inside cards with body content so titles and content scan immediately. */
+html[data-theme="dark"] .app-content .mud-card:not(.shop-product-card) > .mud-card-header:has(+ .mud-card-content) {
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--mud-palette-divider-light);
+}
+html[data-theme="dark"] .app-content .mud-card:not(.shop-product-card) > .mud-card-header + .mud-card-content:not(.pa-0) {
+    padding-top: 16px;
+}
+@media (max-width: 899.98px) {
+    html[data-theme="dark"] .app-content .mud-card:not(.shop-product-card) > .mud-card-header:has(+ .mud-card-content) { padding-bottom: 10px; }
+    html[data-theme="dark"] .app-content .mud-card:not(.shop-product-card) > .mud-card-header + .mud-card-content:not(.pa-0) { padding-top: 12px; }
+}
+/* Dark: gently recessed form inputs + clear neutral/outlined controls + solid warm-amber primary CTAs. */
+html[data-theme="dark"] :is(.app-content, .mud-dialog) :is(.mud-input-outlined, .mud-input-filled) { background: var(--app-surface-input); }
+html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-input.mud-input-outlined:focus-within:not(.mud-disabled) { background: var(--app-surface-input); }
+html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-button-filled-default:not(:disabled) {
+    color: var(--mud-palette-text-primary);
+    box-shadow: inset 0 0 0 1px var(--app-control-line);
+}
+html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-button-outlined-default:not(:disabled),
+html[data-theme="dark"] .app-content .setting-save-button:not(:disabled) {
+    border-color: var(--app-control-line);
+    background: #433E38;
+    color: var(--mud-palette-text-primary);
+}
+html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-button-filled-primary:not(:disabled):not(.chat-channel-btn):not(.shop-buy-button),
+html[data-theme="dark"] .mud-message-box .mud-button-text-primary:not(:disabled) {
+    background: var(--app-primary-solid);
+    color: var(--app-primary-solid-ink);
+    font-weight: 600;
+    box-shadow: none;
 }
 @media (hover: hover) and (pointer: fine) {
-    html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-button-filled-primary:not(:disabled):not(.chat-channel-btn):hover, html[data-theme="dark"] .mud-message-box .mud-button-text-primary:not(:disabled):hover {
-        background: color-mix(in srgb, var(--mud-palette-primary) 24%, var(--mud-palette-surface));
+    html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-button-filled-primary:not(:disabled):not(.chat-channel-btn):not(.shop-buy-button):hover,
+    html[data-theme="dark"] .mud-message-box .mud-button-text-primary:not(:disabled):hover {
+        background: var(--app-primary-solid-hover);
+    }
+    html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-button-outlined-default:not(:disabled):hover,
+    html[data-theme="dark"] .app-content .setting-save-button:not(:disabled):hover {
+        background: var(--app-surface-raised);
     }
 }
 /* Dark: recessed disabled filled buttons so disabled never reads brighter than enabled secondary buttons. */
-html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-button-filled:disabled:not(.gacha-draw-button) {
-    background: transparent !important;
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-button-filled:disabled {
+    background: var(--mud-palette-action-disabled-background) !important;
+    color: var(--mud-palette-text-disabled) !important;
+    box-shadow: inset 0 0 0 1px #48433D;
 }
-/* Dark: calm copper track with a crisp light thumb on ON switches; clearer recessed track on OFF switches. */
-html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-switch-base.mud-checked + .mud-switch-track { background: #B06C31 !important; }
-html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-switch-span .mud-switch-base.mud-checked [class*="mud-switch-thumb-"] { background: #F7F4EE; }
-html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-switch-base.mud-checked [class*="mud-switch-thumb-"]::after { background: #8D511E; }
-html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-switch-base:not(.mud-checked) + .mud-switch-track { background: #252422 !important; }
-html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-switch-span .mud-switch-base:not(.mud-checked) [class*="mud-switch-thumb-"] { background: #9A968E; }
+/* Dark: elevated overlays with clear rim border; surface default chips on canvas, soft tile chips when nested inside cards. */
+html[data-theme="dark"] .mud-popover,
+html[data-theme="dark"] .mud-dialog,
+html[data-theme="dark"] .app-tooltip,
+html[data-theme="dark"] .mud-tooltip.mud-tooltip-default {
+    border-color: var(--app-control-line);
+}
+html[data-theme="dark"] .app-content .mud-chip-filled.mud-chip-color-default {
+    background: var(--mud-palette-surface);
+    box-shadow: inset 0 0 0 1px var(--app-card-line);
+}
+html[data-theme="dark"] .app-content .mud-card .mud-chip-filled.mud-chip-color-default {
+    background: var(--app-surface-recessed);
+    box-shadow: inset 0 0 0 1px var(--app-recessed-line);
+}
+/* Dark: MudAlert defaults to *-darken text (dimmed on dark surfaces); restore full bright semantic ink + subtle rim. */
+html[data-theme="dark"] .mud-alert-text-info {
+    color: var(--mud-palette-info);
+    background: rgba(var(--mud-palette-info-rgb), .14);
+    border: 1px solid rgba(var(--mud-palette-info-rgb), .28);
+}
+html[data-theme="dark"] .mud-alert-text-warning {
+    color: var(--mud-palette-warning);
+    background: rgba(var(--mud-palette-warning-rgb), .14);
+    border: 1px solid rgba(var(--mud-palette-warning-rgb), .28);
+}
+html[data-theme="dark"] .mud-alert-text-error {
+    color: #FFC0B8;
+    background: rgba(var(--mud-palette-error-rgb), .14);
+    border: 1px solid rgba(var(--mud-palette-error-rgb), .30);
+}
+html[data-theme="dark"] .mud-alert-text-success {
+    color: var(--mud-palette-success);
+    background: rgba(var(--mud-palette-success-rgb), .14);
+    border: 1px solid rgba(var(--mud-palette-success-rgb), .28);
+}
+/* Dark: clear warm amber ON switches with ivory thumb; gently recessed OFF track. */
+html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-switch-base.mud-checked + .mud-switch-track { background: #C5752D !important; }
+html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-switch-span .mud-switch-base.mud-checked [class*="mud-switch-thumb-"] { background: #FCF8F2; }
+html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-switch-base.mud-checked [class*="mud-switch-thumb-"]::after { background: #7B4414; }
+html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-switch-base:not(.mud-checked) + .mud-switch-track { background: var(--app-surface-input) !important; }
+html[data-theme="dark"] :is(.app-content, .mud-dialog) .master-toggle .mud-switch-base:not(.mud-checked) + .mud-switch-track { background: #34302C !important; box-shadow: inset 0 0 0 1.5px var(--app-control-line); }
+html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-switch-span .mud-switch-base:not(.mud-checked) [class*="mud-switch-thumb-"] { background: #AEA69B; }
+html[data-theme="dark"] .app-content .execution-messages td { background-image: linear-gradient(var(--mud-palette-lines-default), var(--mud-palette-lines-default)); }
+html[data-theme="dark"] .app-content .execution-messages td::before { border-color: var(--mud-palette-lines-inputs); }
+html[data-theme="dark"] .pause-until { color: var(--mud-palette-warning); }
 /* Focus/open inputs: 1px accent border + soft glow (MudBlazor default is a 2px ring). */
 .mud-input.mud-input-outlined .mud-input-outlined-border { border-width: 1px !important; }
 .mud-input.mud-input-outlined.mud-disabled .mud-input-outlined-border { border-color: var(--mud-palette-lines-default); }
@@ -591,7 +717,7 @@ html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-switch-span .mud-swi
     padding: 6px 10px;
     border: 1px solid var(--mud-palette-lines-default);
     border-radius: 8px;
-    background: var(--mud-palette-surface);
+    background: var(--app-surface-overlay);
     color: var(--mud-palette-text-primary);
     box-shadow: var(--app-overlay-shadow);
     font-size: .78125rem;
