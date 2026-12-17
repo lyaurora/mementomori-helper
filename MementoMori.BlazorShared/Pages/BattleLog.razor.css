@@ -9,6 +9,10 @@
     box-shadow: var(--app-card-shadow);
 }
 
+html[data-theme="dark"] .battle-log-page ::deep .battle-log-card > .mud-card-header + .mud-card-content {
+    padding-top: 12px !important;
+}
+
 .battle-log-page ::deep .battle-log-muted {
     color: var(--mud-palette-text-secondary);
 }
@@ -54,6 +58,11 @@
 
 .battle-log-row.is-selected {
     background: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent);
+}
+
+html[data-theme="dark"] .battle-log-row.is-selected {
+    background: #4F4031;
+    box-shadow: inset 3px 0 0 var(--mud-palette-primary);
 }
 
 .battle-log-row-main {
@@ -172,6 +181,10 @@
 
 .battle-log-page ::deep .battle-log-table tr.is-dead {
     opacity: .76;
+}
+
+html[data-theme="dark"] .battle-log-page ::deep .battle-log-table tr.is-dead {
+    opacity: .72;
 }
 
 .battle-log-page ::deep .battle-log-table tr.is-dead .battle-log-unit-name,

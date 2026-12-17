@@ -1,5 +1,5 @@
 /* Empty placeholder matches .growth-empty. */
-.msg-empty { padding: 12px 14px; border-radius: 12px; background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font-size: .8125rem; }
+.msg-empty { padding: 12px 14px; border-radius: 12px; background: var(--app-surface-recessed); box-shadow: inset 0 0 0 1px var(--app-recessed-line); color: var(--mud-palette-text-secondary); font-size: .8125rem; }
 /* Timeline: keep a clear gap between dot and text, and centre the dot on the first text line (5px pad + 21.6px line).
    Line: 1.5px wide at x=4.75 (centre 5.5); dot: 11px border-box at x=0 (centre 5.5).
    Top padding keeps short lists clear of the top fade mask while overflowing logs fade smoothly at the scroll edge. */

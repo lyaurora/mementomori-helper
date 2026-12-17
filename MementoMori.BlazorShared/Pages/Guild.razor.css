@@ -63,13 +63,13 @@
 
 .guild-level-pill {
     background: var(--app-accent-soft);
-    color: var(--mud-palette-primary);
+    color: var(--app-primary-ink);
 }
 
 .guild-id-pill {
-    background: var(--app-surface-2);
+    background: var(--app-surface-raised);
     color: var(--mud-palette-text-secondary);
-    border: 1px solid var(--mud-palette-lines-default);
+    border: 1px solid var(--app-control-line);
 }
 
 .guild-desc {
@@ -91,9 +91,9 @@
     font-size: .72rem;
     padding: .1rem .5rem;
     border-radius: 7px;
-    background: var(--app-surface-2);
+    background: var(--app-surface-raised);
     color: var(--mud-palette-text-secondary);
-    border: 1px solid var(--mud-palette-lines-default);
+    border: 1px solid var(--app-control-line);
 }
 
 .guild-header-actions {
@@ -118,6 +118,11 @@
     word-break: break-word;
 }
 
+html[data-theme="dark"] .guild-announcement {
+    background: #433A31;
+    border-color: #84674B;
+}
+
 .guild-kpi-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -133,6 +138,13 @@
     border-radius: 12px;
     background: var(--mud-palette-surface);
     border: 1px solid var(--mud-palette-lines-default);
+}
+
+html[data-theme="dark"] .guild-kpi,
+html[data-theme="dark"] .guild-checkin-card,
+html[data-theme="dark"] .guild-member-card {
+    border-color: var(--app-card-line);
+    box-shadow: var(--app-card-shadow);
 }
 
 .guild-kpi-label {
@@ -189,7 +201,7 @@
     padding: .06rem .42rem;
     border-radius: 999px;
     background: var(--app-accent-soft);
-    color: var(--mud-palette-primary);
+    color: var(--app-primary-ink);
 }
 
 .guild-tab-panel {
@@ -223,16 +235,33 @@
     transition: background .12s ease, color .12s ease, border-color .12s ease;
 }
 
+html[data-theme="dark"] .guild-sort-pill {
+    border-color: var(--app-control-line);
+    background: var(--app-surface-input);
+}
+
 .guild-sort-pill:hover {
-    background: var(--app-surface-2);
+    background: var(--app-surface-raised);
     color: var(--mud-palette-text-primary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    html[data-theme="dark"] .guild-sort-pill:not(.is-active):hover {
+        background: var(--app-surface-raised);
+        color: var(--mud-palette-text-primary);
+    }
 }
 
 .guild-sort-pill.is-active {
     background: var(--app-accent-soft);
-    color: var(--mud-palette-primary);
+    color: var(--app-primary-ink);
     border-color: color-mix(in srgb, var(--mud-palette-primary) 35%, transparent);
     font-weight: 650;
+}
+
+html[data-theme="dark"] .guild-sort-pill.is-active {
+    background: #514233;
+    border-color: #84674B;
 }
 
 .guild-member-search {
@@ -262,9 +291,20 @@
     border-color: color-mix(in srgb, var(--mud-palette-primary) 35%, var(--mud-palette-lines-default));
 }
 
+@media (hover: hover) and (pointer: fine) {
+    html[data-theme="dark"] .guild-member-card:not(.is-self):hover {
+        border-color: color-mix(in srgb, var(--mud-palette-primary) 35%, var(--app-card-line));
+    }
+}
+
 .guild-member-card.is-self {
     border-color: color-mix(in srgb, var(--mud-palette-primary) 45%, var(--mud-palette-lines-default));
     background: color-mix(in srgb, var(--app-accent-soft) 42%, var(--mud-palette-surface));
+}
+
+html[data-theme="dark"] .guild-member-card.is-self {
+    background: #463C32;
+    border-color: #9E744B;
 }
 
 .guild-avatar-btn {
@@ -373,7 +413,7 @@
 
 .guild-role-badge.is-leader {
     background: color-mix(in srgb, var(--mud-palette-primary) 18%, transparent);
-    color: var(--mud-palette-primary);
+    color: var(--app-primary-ink);
 }
 
 .guild-role-badge.is-subleader {
@@ -383,7 +423,7 @@
 
 html[data-theme="dark"] .guild-role-badge.is-subleader {
     background: color-mix(in srgb, #CFA2E8 16%, transparent);
-    color: #CFA2E8;
+    color: #E5C6F9;
 }
 
 .guild-role-badge.is-commander {
@@ -397,13 +437,13 @@ html[data-theme="dark"] .guild-role-badge.is-subleader {
 }
 
 .guild-role-badge.is-member {
-    background: var(--app-surface-2);
+    background: var(--app-surface-raised);
     color: var(--mud-palette-text-secondary);
 }
 
 .guild-role-badge.is-accent {
     background: var(--app-accent-soft);
-    color: var(--mud-palette-primary);
+    color: var(--app-primary-ink);
 }
 
 .guild-section-card {
@@ -469,7 +509,7 @@ html[data-theme="dark"] .guild-role-badge.is-subleader {
 
 .guild-castle-pill.is-l {
     background: color-mix(in srgb, var(--mud-palette-primary) 18%, transparent);
-    color: var(--mud-palette-primary);
+    color: var(--app-primary-ink);
 }
 
 .guild-castle-pill.is-m {

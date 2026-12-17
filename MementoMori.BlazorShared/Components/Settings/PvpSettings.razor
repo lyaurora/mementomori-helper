@@ -64,7 +64,7 @@
         <MudText Typo="Typo.h6">@ResourceStrings.Character_Filter</MudText>
     </TitleContent>
     <DialogContent>
-        <MudPaper Elevation="0" Class="setting-dialog-fields">
+        <div class="setting-dialog-fields">
             <MudSelect Label="@ResourceStrings.Filtering_strategy" @bind-Value="settingFilter.FilterStrategy" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense">
                 <MudSelectItem Value="CharacterFilterStrategy.Character">@ResourceStrings.Exclude_character</MudSelectItem>
                 <MudSelectItem Value="CharacterFilterStrategy.PropertyMoreThanSelf">@ResourceStrings.Exclude_enemy_character_with_higher_stats_in_the_same_attribute_as_ours</MudSelectItem>
@@ -96,7 +96,7 @@
                     }
                 </MudSelect>
             }
-        </MudPaper>
+        </div>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="() => settingDialogOpen = false">@Masters.TextResourceTable.Get("[CommonCancelLabel]")</MudButton>

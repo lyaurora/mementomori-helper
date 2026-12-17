@@ -55,6 +55,7 @@
     cursor: text;
     transition: border-color .15s ease, box-shadow .15s ease;
 }
+html[data-theme="dark"] .settings-cols ::deep .setting-weight-pill { background: var(--app-surface-input); }
 .settings-cols ::deep .setting-weight-pill:focus-within {
     border-color: var(--mud-palette-primary);
     box-shadow: 0 0 0 3px rgba(var(--mud-palette-primary-rgb), .14);
@@ -133,6 +134,9 @@
 .settings-cols ::deep .mud-card-header { padding: 15px 18px 0; flex-wrap: nowrap; }
 .settings-cols ::deep .mud-card-content { padding: 12px 18px 16px; }
 .settings-cols ::deep .mud-card-content.pa-0 { padding: 0; }
+html[data-theme="dark"] .settings-cols ::deep .mud-card > .mud-card-header:has(+ .mud-card-content) { padding-bottom: 12px; }
+html[data-theme="dark"] .settings-cols ::deep .mud-card > .mud-card-header + .mud-card-content:not(.pa-0) { padding-top: 14px; }
+html[data-theme="dark"] .settings-cols ::deep .mud-card:has(.account-row) .mud-list { padding: .35rem 0 .4rem; }
 .settings-cols ::deep :is(.settings-form, .cron-body) .mud-input.mud-input-outlined { border-radius: 10px; min-height: 36px; }
 .settings-cols ::deep :is(.settings-form, .cron-body) .mud-input-outlined .mud-input-outlined-border { border-radius: 10px; }
 .settings-cols ::deep :is(.settings-form, .cron-body) input.mud-input-root-outlined.mud-input-root-margin-dense,
@@ -155,7 +159,7 @@
     padding: 8px 10px;
     border: 1px solid var(--mud-palette-lines-default);
     border-radius: 10px;
-    background: var(--mud-palette-background-gray);
+    background: var(--app-surface-recessed);
     color: var(--mud-palette-text-secondary);
     font-size: .78125rem;
     line-height: 1.45;
@@ -226,9 +230,12 @@
 .settings-cols ::deep .cron-row-head:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
 .settings-cols ::deep .cron-row-name { grid-area: name; font-size: .84375rem; line-height: 1.35; overflow-wrap: anywhere; }
 .settings-cols ::deep .cron-row-sum { grid-area: sum; justify-self: end; font-size: .8rem; font-weight: 500; line-height: 1.35; color: var(--mud-palette-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html[data-theme="dark"] .settings-cols ::deep .cron-row-sum:not(.is-raw) { color: var(--mud-palette-text-primary); font-weight: 600; }
+html[data-theme="dark"] .settings-cols ::deep .cron-row-head:hover .cron-row-sum { color: var(--app-primary-ink); }
 .settings-cols ::deep .cron-row-sum.is-raw { font-family: var(--app-mono); font-weight: 400; color: var(--mud-palette-text-primary); }
 .settings-cols ::deep .cron-row-next { grid-area: next; justify-self: end; font-size: .72rem; line-height: 1.35; color: var(--app-text-3, var(--mud-palette-text-secondary)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .settings-cols ::deep .cron-row-icon { grid-area: icon; color: var(--mud-palette-text-secondary); }
+html[data-theme="dark"] .settings-cols ::deep .cron-row-icon { color: var(--app-text-3); }
 .settings-cols ::deep .cron-row.is-open { padding-bottom: 8px; }
 .settings-cols ::deep .cron-row.is-open .cron-label { display: none; }
 /* Account rows use the card insets on both sides (18px, 14px under 900px): avatars on the header icon's edge, delete on the content's right edge. */
@@ -237,6 +244,8 @@
     .settings-cols ::deep .mud-card-header { padding: 12px 14px 0; }
     .settings-cols ::deep .mud-card-content { padding: 10px 14px 14px; }
     .settings-cols ::deep .mud-card-content.pa-0 { padding: 0; }
+    html[data-theme="dark"] .settings-cols ::deep .mud-card > .mud-card-header:has(+ .mud-card-content) { padding-bottom: 10px; }
+    html[data-theme="dark"] .settings-cols ::deep .mud-card > .mud-card-header + .mud-card-content:not(.pa-0) { padding-top: 12px; }
     .settings-cols ::deep .mud-card:has(.account-row) .mud-list-item { padding-inline: 14px; }
     .settings-cols ::deep .booksort-tier-row { grid-template-columns: 5.3rem minmax(0, 1fr); gap: .45rem; }
     .settings-cols ::deep .booksort-tier-label { font-size: .76rem; }

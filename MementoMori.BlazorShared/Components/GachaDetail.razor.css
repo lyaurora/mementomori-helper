@@ -6,6 +6,8 @@
 .gacha-detail ::deep .gacha-detail-section { margin: .5rem 0; }
 .gacha-detail ::deep .gacha-detail-section .mud-input-slot { min-width: 0; }
 .gacha-detail ::deep .gacha-detail-table { max-width: 100%; border-radius: .4rem; }
+html[data-theme="dark"] .gacha-detail ::deep .gacha-detail-surface,
+html[data-theme="dark"] .gacha-detail ::deep .gacha-detail-table { background: transparent; }
 .gacha-detail ::deep .gacha-detail-table table { width: 100%; table-layout: fixed; }
 .gacha-detail ::deep .gacha-detail-table.mud-table-dense td { padding: .5rem .45rem; vertical-align: top; font-size: .8125rem; line-height: 1.6; overflow-wrap: anywhere; }
 .gacha-bonus-count-column { width: 22%; }

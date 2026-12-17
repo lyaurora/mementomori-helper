@@ -12,7 +12,8 @@
     min-width: 0;
     padding: 12px 14px;
     border-radius: 14px;
-    background: var(--mud-palette-background-gray);
+    background: var(--app-surface-recessed);
+    box-shadow: inset 0 0 0 1px var(--app-recessed-line);
 }
 
 .use-item-icon {
@@ -118,6 +119,11 @@ div.use-item-owned {
     background: var(--mud-palette-surface);
 }
 
+html[data-theme="dark"] .use-item-result:not(:empty) {
+    border-color: var(--app-recessed-line);
+    background: var(--app-surface-recessed);
+}
+
 .use-item-actions {
     display: flex;
     flex-wrap: wrap;
@@ -128,7 +134,7 @@ div.use-item-owned {
     bottom: 0;
     z-index: 1;
     padding: 4px 0 22px;
-    background: var(--mud-palette-surface);
+    background: var(--app-surface-overlay);
 }
 
 .use-item-actions ::deep .mud-button {

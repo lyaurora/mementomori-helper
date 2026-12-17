@@ -1,8 +1,9 @@
 ﻿/* Never taller than the room left under the dialog title (phone landscape), so only this box scrolls. */
 .growth-dialog { display: flex; flex-direction: column; gap: 12px; max-height: min(70vh, calc(100dvh - 150px)); overflow: auto; padding-bottom: 8px; }
-.growth-empty { padding: 12px 14px; border-radius: 12px; background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font-size: .8125rem; }
+.growth-empty { padding: 12px 14px; border-radius: 12px; background: var(--app-surface-recessed); box-shadow: inset 0 0 0 1px var(--app-recessed-line); color: var(--mud-palette-text-secondary); font-size: .8125rem; }
 .growth-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.growth-trend { padding: 12px 14px; border-radius: 14px; background: var(--mud-palette-background-gray); }
+.growth-trend { padding: 12px 14px; border-radius: 14px; background: var(--app-surface-recessed); box-shadow: inset 0 0 0 1px var(--app-recessed-line); }
+.growth-trend .growth-empty { background: transparent; box-shadow: none; }
 .growth-trend-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .growth-trend-title { font-size: .875rem; font-weight: 500; }
 .growth-chart { display: block; width: 100%; height: 88px; }
@@ -19,7 +20,7 @@
 .growth-delta { font-variant-numeric: tabular-nums; color: var(--app-text-3); }
 .growth-delta.is-up { color: var(--mud-palette-success); }
 .growth-delta.is-down { color: var(--mud-palette-error); }
-.growth-day { position: sticky; top: 0; z-index: 1; padding: 6px 4px 2px; background: var(--mud-palette-surface); color: var(--app-text-3); font-size: .75rem; font-weight: 500; }
+.growth-day { position: sticky; top: 0; z-index: 1; padding: 6px 4px 2px; background: var(--app-surface-overlay); color: var(--app-text-3); font-size: .75rem; font-weight: 500; }
 @media (max-width: 600px) { .growth-chips .app-choice { padding-inline: 10px; } }
 @media (max-height: 500px) {
     .growth-dialog { gap: 8px; max-height: calc(100dvh - 88px); }

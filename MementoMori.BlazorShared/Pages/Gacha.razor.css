@@ -4,6 +4,7 @@
 .gacha-wallet { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .gacha-wallet-label { margin-inline-end: 2px; color: var(--app-text-3); font-size: .75rem; }
 .gacha-coin { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px 0 5px; border: 1px solid var(--mud-palette-lines-default); border-radius: 999px; background: var(--mud-palette-surface); box-shadow: var(--app-card-shadow); font-size: .875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+html[data-theme="dark"] .gacha-coin { border-color: var(--app-card-line); }
 .gacha-coin > span:last-child { color: var(--app-text-3); font-size: .75rem; font-weight: 500; }
 .gacha-icon { display: inline-grid; place-items: center; flex: none; overflow: hidden; border-radius: 8px; background: var(--mud-palette-background-gray); }
 .gacha-icon img { width: 100%; height: 100%; object-fit: contain; }
@@ -13,12 +14,16 @@
 .gacha-page ::deep .mud-grid-item { display: flex; min-width: 0; }
 .gacha-page ::deep .gacha-card { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow: hidden; }
 
-/* fixed light block in both themes: the title ink is dark, so a failed or missing banner (e.g. #14) stays readable */
+/* fixed light block in light mode; dark mode softens watercolor banners and avoids a glaring fallback when a banner is absent */
 .gacha-art { position: relative; aspect-ratio: 300 / 156; overflow: hidden; background: #EDE5DA; box-shadow: inset 0 -1px 0 var(--mud-palette-lines-default); }
 .gacha-art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.09); }
-html[data-theme="dark"] .gacha-art > img { filter: brightness(.88) saturate(.96); }
+html[data-theme="dark"] .gacha-art { background: #433E38; box-shadow: inset 0 -1px 0 var(--app-card-line); }
+html[data-theme="dark"] .gacha-art > img { filter: brightness(.92) contrast(.99) saturate(.97); }
 .gacha-art-title { position: absolute; left: 16px; top: 50%; max-width: 58%; margin: 0; transform: translateY(-50%); color: #2A231C; font-size: 1.1875rem; font-weight: 800; line-height: 1.25; letter-spacing: .02em; overflow-wrap: anywhere; text-shadow: 0 0 6px #FFFDF8, 0 0 12px #FFFDF8, 0 0 2px #FFFDF8; }
+html[data-theme="dark"] .gacha-art-title { text-shadow: 0 0 6px rgb(242 235 226 / .94), 0 0 12px rgb(242 235 226 / .88); }
+html[data-theme="dark"] .gacha-art:not(:has(> img)) .gacha-art-title { color: var(--mud-palette-text-primary); text-shadow: none; }
 .gacha-icon.is-element { position: absolute; left: 10px; top: 10px; width: 28px; height: 28px; border-radius: 50%; background: rgba(255, 253, 248, .85); }
+html[data-theme="dark"] .gacha-icon.is-element { background: rgb(242 235 226 / .88); }
 .gacha-icon.is-element img { width: 22px; height: 22px; }
 .gacha-art ::deep .gacha-detail-button { position: absolute; right: 10px; top: 10px; min-width: 0; height: 28px; padding: 0 10px; border-radius: 999px; background: rgba(30, 24, 18, .62); color: #FFF8EE; font-size: .75rem; backdrop-filter: blur(6px); }
 .gacha-art ::deep .gacha-detail-button:hover, .gacha-art ::deep .gacha-detail-button:focus-visible { background: rgba(30, 24, 18, .78); }
@@ -28,6 +33,7 @@ html[data-theme="dark"] .gacha-art > img { filter: brightness(.88) saturate(.96)
 .gacha-page ::deep .gacha-card-content { display: flex; flex-direction: column; gap: 10px; flex: 1; padding: 12px 16px; }
 .gacha-card-description { margin: 0; color: var(--mud-palette-text-secondary); font-size: .8125rem; line-height: 1.5; min-height: 3em; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .gacha-page ::deep .gacha-select-button { width: 100%; height: 36px; justify-content: flex-start; gap: 8px; margin-top: auto; padding: 0 12px; border-radius: 12px; background: var(--app-selected-background); font-weight: 500; text-transform: none; }
+html[data-theme="dark"] .gacha-page ::deep .gacha-select-button { background: var(--app-surface-input); box-shadow: inset 0 0 0 1px var(--app-control-line); }
 .gacha-page ::deep .gacha-select-button .mud-button-label { gap: 8px; min-width: 0; width: 100%; }
 .gacha-select-label { margin-inline-end: auto; white-space: nowrap; }
 .gacha-select-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mud-palette-text-secondary); font-variant-numeric: tabular-nums; }
@@ -35,14 +41,22 @@ html[data-theme="dark"] .gacha-art > img { filter: brightness(.88) saturate(.96)
 .gacha-page ::deep .gacha-select-button .player-avatar { border-radius: 50%; flex: none; }
 
 .gacha-page ::deep .gacha-card-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 0 16px 16px; }
-.gacha-page ::deep .gacha-draw-button { justify-content: flex-start; min-width: 0; height: 48px; padding: 0 10px 0 8px; border: 1px solid transparent; border-radius: 14px; background: var(--mud-palette-background-gray); text-align: start; }
+.gacha-page ::deep .gacha-draw-button { justify-content: flex-start; min-width: 0; height: 48px; padding: 0 10px 0 8px; border: 1px solid transparent; border-radius: 14px; background: var(--app-surface-raised); text-align: start; }
+html[data-theme="dark"] .gacha-page ::deep .gacha-draw-button:not(:disabled) { background: var(--app-surface-raised); border-color: var(--app-control-line); }
 .gacha-page ::deep .gacha-draw-button .mud-button-label { justify-content: flex-start; gap: 8px; min-width: 0; width: 100%; }
 .gacha-draw-text { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; flex: 1; min-width: 0; overflow: hidden; }
 .gacha-draw-text b { max-width: 100%; overflow: hidden; font-size: 1rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; color: var(--mud-palette-text-primary); }
 .gacha-draw-text small { display: block; max-width: 100%; overflow: hidden; color: var(--app-text-3); font-size: .71875rem; font-weight: 500; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; }
+html[data-theme="dark"] .gacha-page ::deep .gacha-draw-button:not(.is-multi):not(.is-short) .gacha-draw-text small { color: var(--mud-palette-text-secondary); }
 .gacha-page ::deep .gacha-draw-button.is-multi { background: var(--app-selected-background); }
-.gacha-page ::deep .gacha-draw-button.is-multi small { color: var(--mud-palette-primary); }
-.gacha-page ::deep .gacha-draw-button.is-short:disabled { border-color: transparent; background: var(--mud-palette-background-gray); }
+html[data-theme="dark"] .gacha-page ::deep .gacha-draw-button.is-multi:not(:disabled) { background: #524130; border-color: #9E744B; }
+@media (hover: hover) and (pointer: fine) {
+    html[data-theme="dark"] .gacha-page ::deep .gacha-draw-button:not(:disabled):hover { background: color-mix(in srgb, var(--mud-palette-text-primary) 6%, var(--app-surface-raised)); }
+    html[data-theme="dark"] .gacha-page ::deep .gacha-draw-button.is-multi:not(:disabled):hover { background: #5E4B37; border-color: #B58658; }
+}
+.gacha-page ::deep .gacha-draw-button.is-multi small { color: var(--app-primary-ink); }
+.gacha-page ::deep .gacha-draw-button.is-short:disabled { border-color: transparent; background: var(--app-surface-recessed); }
+html[data-theme="dark"] .gacha-page ::deep .gacha-draw-button.is-short:disabled { background: var(--mud-palette-action-disabled-background); border-color: #48433D; }
 .gacha-page ::deep .gacha-draw-button.is-short b, .gacha-page ::deep .gacha-draw-button.is-short img { opacity: .45; }
 .gacha-page ::deep .gacha-draw-button.is-short small { color: color-mix(in srgb, var(--mud-palette-error) 70%, var(--mud-palette-text-secondary)); }
 
