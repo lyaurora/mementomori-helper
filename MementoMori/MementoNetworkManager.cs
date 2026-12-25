@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Globalization;
+using System.Net.Security;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
@@ -402,7 +403,16 @@ public partial class MementoNetworkManager : IDisposable
     {
         var resp = await GetResponse<GetServerHostRequest, GetServerHostResponse>(new GetServerHostRequest {WorldId = worldId}, log, cancellationToken: cancellationToken);
         _apiHost = new Uri(resp.ApiHost);
-        var channel = GrpcChannel.ForAddress(new Uri($"https://{resp.MagicOnionHost}:{resp.MagicOnionPort}"));
+        var channel = GrpcChannel.ForAddress(new Uri($"https://{resp.MagicOnionHost}:{resp.MagicOnionPort}"),
+            new GrpcChannelOptions
+            {
+                HttpHandler = new SocketsHttpHandler
+                {
+                    EnableMultipleHttp2Connections = true,
+                    SslOptions = new SslClientAuthenticationOptions { AllowTlsResume = false }
+                },
+                DisposeHttpClient = true
+            });
         Interlocked.Exchange(ref _grpcChannel, channel)?.Dispose();
     }
 

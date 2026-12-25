@@ -107,7 +107,8 @@ public static class UserSyncDataExtensions
         foreach (var userEquipmentDtoInfo in userSyncData.UserEquipmentDtoInfos.Where(d => d.CharacterGuid == characterGuid))
         {
             var equipmentMb = EquipmentTable.GetById(userEquipmentDtoInfo.EquipmentId);
-            userEquipmentDtoInfos[equipmentMb.SlotType] = userEquipmentDtoInfo;
+            if (equipmentMb != null)
+                userEquipmentDtoInfos[equipmentMb.SlotType] = userEquipmentDtoInfo;
         }
 
         return userEquipmentDtoInfos;
@@ -123,7 +124,7 @@ public static class UserSyncDataExtensions
         {
             if (equipmentSlotType != slotType)
             {
-                if (userEquipmentDtoInfo == null || EquipmentTable.GetById(userEquipmentDtoInfo.EquipmentId).EquipmentSetId != equipmentSetId)
+                if (userEquipmentDtoInfo == null || EquipmentTable.GetById(userEquipmentDtoInfo.EquipmentId)?.EquipmentSetId != equipmentSetId)
                     continue;
             }
 
@@ -142,11 +143,10 @@ public static class UserSyncDataExtensions
 
     public static List<(UserItemDtoInfo, SphereMB)> GetSpheres(this UserSyncData userSyncData)
     {
-        return userSyncData.UserItemDtoInfo.ToList().FindAll(x => x.ItemType == ItemType.Sphere && x.ItemCount > 0).Select(x =>
-        {
-            var sphereMb = SphereTable.GetById(x.ItemId);
-            return (x, sphereMb);
-        }).ToList();
+        return userSyncData.UserItemDtoInfo.ToList().FindAll(x => x.ItemType == ItemType.Sphere && x.ItemCount > 0)
+            .Select(x => (Item: x, Sphere: SphereTable.GetById(x.ItemId)))
+            .Where(d => d.Sphere != null)
+            .ToList();
     }
 
     public static List<UserCharacterDtoInfo> GetDeckUserCharacterDtoInfos(this UserSyncData userSyncData, DeckUseContentType deckUseContentType)

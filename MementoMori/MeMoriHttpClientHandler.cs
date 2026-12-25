@@ -1,4 +1,6 @@
-﻿using System.Reactive;
+﻿using System.Net;
+using System.Net.Security;
+using System.Reactive;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Runtime.CompilerServices;
@@ -6,7 +8,7 @@ using PropertyChanged.SourceGenerator;
 
 namespace MementoMori;
 
-public partial class MeMoriHttpClientHandler : HttpClientHandler
+public partial class MeMoriHttpClientHandler : DelegatingHandler
 {
     public string OrtegaAccessToken { get; private set; }
     [Notify] private string _ortegaMasterVersion;
@@ -24,17 +26,26 @@ public partial class MeMoriHttpClientHandler : HttpClientHandler
         set { lock (_headerLock) _managedHeaders["ortegauuid"] = value ?? ""; }
     }
 
-    public MeMoriHttpClientHandler()
+    public MeMoriHttpClientHandler() : base(CreateInnerHandler())
     {
         _managedHeaders["ortegaaccesstoken"] = "";
         _managedHeaders["ortegaappversion"] = "";
         _managedHeaders["ortegadevicetype"] = "2";
         _managedHeaders["ortegauuid"] = Guid.NewGuid().ToString("N");
         _managedHeaders["accept-encoding"] = "gzip";
-        // we advertise gzip, so decode it if the server ever honours it (base handler skips re-adding gzip to accept-encoding)
-        AutomaticDecompression = System.Net.DecompressionMethods.GZip;
         _managedHeaders["user-agent"] = "BestHTTP/2 v2.3.0";
     }
+
+    private static SocketsHttpHandler CreateInnerHandler() => new()
+    {
+        // Keep decoding the gzip responses advertised by our managed headers.
+        AutomaticDecompression = DecompressionMethods.GZip,
+        SslOptions = new SslClientAuthenticationOptions
+        {
+            // Avoid Windows TLS session reuse across accounts in the same process.
+            AllowTlsResume = false
+        }
+    };
 
     private readonly object _headerLock = new();
     private readonly Dictionary<string, string> _managedHeaders = new();

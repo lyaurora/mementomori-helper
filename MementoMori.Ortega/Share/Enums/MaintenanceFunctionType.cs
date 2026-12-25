@@ -107,5 +107,11 @@ namespace MementoMori.Ortega.Share.Enums
 		WebStoreSoftBankPay,
         UnionMission = 50,
         EmberCollection = 51,
+        [Description("Webストア-メルペイ")]
+        WebStoreMerPay = 52,
+        [Description("Webストア-AeonPay")]
+        WebStoreAeonPay = 53,
+        [Description("Webストア-アトカラ")]
+        WebStoreAtokara = 54,
 	}
 }

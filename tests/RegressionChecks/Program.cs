@@ -1,4 +1,7 @@
 using System.Security.Cryptography;
+using System.IO.Compression;
+using System.Net.Sockets;
+using System.Text;
 using MementoMori.Ortega.Share.Master;
 using System.Net;
 using MementoMori.Exceptions;
@@ -50,6 +53,7 @@ using MementoMori.Ortega.Share.Enums;
 using MementoMori.Ortega.Share.Enums.Battle.Skill;
 using MementoMori.Ortega.Share.Master.Data;
 using MementoMori.Ortega.Share.Master.Table;
+using MementoMori.Ortega.Custom;
 using MessagePack;
 using System.Collections.Concurrent;
 using System.Reflection;
@@ -112,6 +116,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("login preferences, retry backoff and deletion", CheckAccountLifecycle),
     ("device id is stored per account and survives restarts", CheckDeviceId),
     ("HTTP cancellation and bounded version negotiation", CheckTransport),
+    ("account HTTP transport preserves gzip, token isolation and cancellation", CheckAccountHttpHandler),
     ("manual quick-action batch stops after cancellation", CheckBatchCancellation),
     ("fountain reward fallback, fresh refresh data and cancellation", CheckBountyQuest),
     ("presents make room for waiting tickets and name what stays stuck", CheckPresents),
@@ -133,6 +138,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("guild overview, player profile/friend/block APIs, BookSort automation, PathBase and platform theme sync", CheckGuildProfileBookSortAndPathBase),
     ("5.3.0 web-store dialog protocol", Check530Protocol),
     ("5.4.1 Star element, EmberCollection, GachaRecycle, ShardReversion and FunctionTicket protocol", Check541Protocol),
+    ("5.5.0 character profiles, protocol values and missing equipment/sphere masters", Check550ProtocolAndEquipment),
     ("execution log clear action", CheckExecutionLogClear),
     ("home stale refresh, single-flight dedup and logout timestamp reset", CheckHomeStaleRefresh),
     ("zero-account AccountManagement empty state, PlatformThemeSync UI ready and startup localization", CheckStartupAndAccountEmptyState)
@@ -543,6 +549,113 @@ static async Task CheckTransport()
     await funcs.ExecuteQuickAction(async (_, _) => await funcs.GetResponse<GetDataUriRequest, GetDataUriResponse>(new()));
     Require(funcs.MesssageList is [{ IsError: true } entry] && entry.Message.StartsWith("/api/auth/getDataUri: "),
         "An unhandled API error is not logged exactly once as an error with its path");
+}
+
+static async Task CheckAccountHttpHandler()
+{
+    using var first = new MeMoriHttpClientHandler { AppVersion = "5.5.0", OrtegaUuid = "account-one" };
+    using var second = new MeMoriHttpClientHandler { AppVersion = "5.5.0", OrtegaUuid = "account-two" };
+    Require(first.InnerHandler is SocketsHttpHandler { SslOptions.AllowTlsResume: false }
+        && second.InnerHandler is SocketsHttpHandler { SslOptions.AllowTlsResume: false }
+        && !ReferenceEquals(first.InnerHandler, second.InnerHandler),
+        "Account transports allow TLS session resumption or share a handler");
+    ((SocketsHttpHandler)first.InnerHandler!).UseProxy = false;
+    ((SocketsHttpHandler)second.InnerHandler!).UseProxy = false;
+    using var firstClient = new HttpClient(first) { Timeout = TimeSpan.FromSeconds(3) };
+    using var secondClient = new HttpClient(second) { Timeout = TimeSpan.FromSeconds(3) };
+    using var listener = new TcpListener(IPAddress.Loopback, 0);
+    listener.Start();
+    var uri = new Uri($"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/");
+    using var serverCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    var requests = new List<Dictionary<string, string>>();
+    using var compressed = new MemoryStream();
+    using (var gzip = new GZipStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
+        gzip.Write(Encoding.UTF8.GetBytes("decoded game response"));
+    var payload = compressed.ToArray();
+    var server = Serve();
+    try
+    {
+        foreach (var client in new[] { firstClient, secondClient, firstClient })
+            Require(await client.GetStringAsync(uri) == "decoded game response", "Game HTTP transport stopped decompressing gzip");
+        await server;
+        Require(requests.Select(r => r["ortegauuid"]).SequenceEqual(["account-one", "account-two", "account-one"])
+            && requests.All(r => r["ortegaappversion"] == "5.5.0" && r["ortegadevicetype"] == "2"
+                && r["accept-encoding"].Split(",", StringSplitOptions.TrimEntries).Count(v => v == "gzip") == 1),
+            "Transport changed per-account identity or duplicated gzip headers");
+        Require(string.IsNullOrEmpty(requests[0].GetValueOrDefault("ortegaaccesstoken"))
+            && string.IsNullOrEmpty(requests[1].GetValueOrDefault("ortegaaccesstoken"))
+            && requests[2]["ortegaaccesstoken"] == "token-0"
+            && first.OrtegaAccessToken == "token-2" && second.OrtegaAccessToken == "token-1"
+            && first.OrtegaMasterVersion == "master-550" && first.OrtegaAssetVersion == "assets-550",
+            "Rotating response tokens or version headers were lost or crossed accounts");
+    }
+    finally
+    {
+        serverCancellation.Cancel();
+        listener.Stop();
+        try { await server; }
+        catch (OperationCanceledException) when (serverCancellation.IsCancellationRequested) { }
+    }
+
+    using var waitingHandler = new MeMoriHttpClientHandler();
+    var sockets = (SocketsHttpHandler)waitingHandler.InnerHandler!;
+    sockets.UseProxy = false;
+    var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var connections = 0;
+    sockets.ConnectCallback = async (_, token) =>
+    {
+        if (Interlocked.Increment(ref connections) > 1)
+            throw new IOException("Expected offline follow-up connection");
+        started.TrySetResult();
+        await Task.Delay(Timeout.InfiniteTimeSpan, token);
+        throw new InvalidOperationException("Cancelled connection resumed");
+    };
+    using var waitingClient = new HttpClient(waitingHandler);
+    using var activeCancellation = new CancellationTokenSource();
+    using var queuedCancellation = new CancellationTokenSource();
+    var active = waitingClient.GetAsync("http://offline.invalid/", activeCancellation.Token);
+    try
+    {
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(1));
+        var queued = waitingClient.GetAsync("http://offline.invalid/", queuedCancellation.Token);
+        queuedCancellation.Cancel();
+        await Throws<OperationCanceledException>(() => queued.WaitAsync(TimeSpan.FromSeconds(1)));
+        Require(connections == 1, "A cancelled queued request opened another connection");
+        activeCancellation.Cancel();
+        await Throws<OperationCanceledException>(() => active.WaitAsync(TimeSpan.FromSeconds(1)));
+        // Sockets may retain the first pending connect for another waiter on that host.
+        // A separate destination checks that our account request gate was released.
+        await Throws<HttpRequestException>(() => waitingClient.GetAsync("http://followup.invalid/").WaitAsync(TimeSpan.FromSeconds(1)));
+        Require(connections > 1, "A cancelled request kept the handler locked against later requests");
+    }
+    finally
+    {
+        activeCancellation.Cancel();
+        try { using var ignored = await active; }
+        catch (OperationCanceledException) { }
+    }
+
+    async Task Serve()
+    {
+        var token = serverCancellation.Token;
+        for (var i = 0; i < 3; i++)
+        {
+            using var connection = await listener.AcceptTcpClientAsync(token);
+            await using var stream = connection.GetStream();
+            using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
+            Require(await reader.ReadLineAsync(token) == "GET / HTTP/1.1", "Unexpected loopback request");
+            var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            while (await reader.ReadLineAsync(token) is { Length: > 0 } line)
+            {
+                var separator = line.IndexOf(':');
+                headers.Add(line[..separator], line[(separator + 1)..].Trim());
+            }
+            requests.Add(headers);
+            var response = $"HTTP/1.1 200 OK\r\nContent-Length: {payload.Length}\r\nContent-Encoding: gzip\r\nConnection: close\r\norteganextaccesstoken: token-{i}\r\nortegamasterversion: master-550\r\nortegaassetversion: assets-550\r\n\r\n";
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(response), token);
+            await stream.WriteAsync(payload, token);
+        }
+    }
 }
 
 static async Task CheckBatchCancellation()
@@ -1350,6 +1463,9 @@ static void VerifyLiveMasterDirectory(string masterDir)
             "5.4.1 EmberCollectionTable / FeatureRedirectSettingsTable did not load");
         Require(Masters.CharacterTable.GetArray().Any(c => c.ElementType == ElementType.Star),
             "5.4.1 live Master should contain at least one Star-element character");
+        var multipleProfiles = Masters.CharacterProfileTable.GetArray().Where(p => p.IsMultipleCharacterDisplay).ToArray();
+        Require(multipleProfiles.Any(p => p.Birthdays is { Count: > 1 } && p.SwitchButtonNameKeys is { Count: > 1 }),
+            "5.5.0 live Master did not decode multiple-character profile fields");
         Require(Masters.CharacterRankUpMaterialTable.GetArray().Any(m => m.ElementClassification == ElementClassificationType.StarElement && m.MaterialRankItem != null),
             "5.4.1 CharacterRankUpMaterialTable did not decode StarElement MaterialRankItem");
         Require(Masters.TradeShopTabTable.GetArray().Any(t => t.ManualUpdateItem != null),
@@ -1378,7 +1494,7 @@ static void VerifyLiveMasterDirectory(string masterDir)
             Require(Masters.LimitedLoginBonusRewardListTable.GetById(lb.RewardListId) != null, $"Missing RewardListId {lb.RewardListId} for LimitedLoginBonus {lb.Id}");
         foreach (var ar in Masters.AchieveRankingRewardTable.GetArray())
             Require(!MementoMoriFuncs.FormatAchieveRankingTargetDescription(ar).Contains("{0}"), $"Unformatted placeholder in AchieveRankingReward {ar.Id}");
-        Console.WriteLine($"PASS: verified live Master ({Masters.CharacterTable.Count()} characters, {Masters.QuestTable.Count()} quests, {Masters.LimitedEventTable.Count()} limited events, {Masters.EmberCollectionTable.Count()} ember collection tiers, {Masters.FeatureRedirectSettingsTable.Count()} feature redirects; 3 large enemy tables skipped)");
+        Console.WriteLine($"PASS: verified live Master ({Masters.CharacterTable.Count()} characters, {Masters.QuestTable.Count()} quests, {Masters.LimitedEventTable.Count()} limited events, {Masters.EmberCollectionTable.Count()} ember collection tiers, {Masters.FeatureRedirectSettingsTable.Count()} feature redirects, {multipleProfiles.Length} multiple-character profiles; 3 large enemy tables skipped)");
     }
     finally
     {
@@ -2985,6 +3101,95 @@ static async Task Check541Protocol()
     await funcs.AutoRankUpCharacter();
     Require(rankUpTargets.SequenceEqual(["blue-1"]),
         $"AutoRankUpCharacter should skip Star-element and missing-Master characters, got [{string.Join(", ", rankUpTargets)}]");
+}
+
+static Task Check550ProtocolAndEquipment()
+{
+    var profile = MessagePackSerializer.Deserialize<CharacterProfileMB>(MessagePackSerializer.ConvertFromJson("""
+        {"Id":550,"Birthday":1225,"BloodType":1,"Height":150,"Weight":40,"CharacterVoiceJPKey":"legacy-jp",
+         "CharacterVoiceUSKey":"legacy-us","SearchKeywordsJP":["twins"],"Birthdays":[1225,1226],"BloodTypes":[1,2],
+         "Heights":[150,151],"Weights":[40,41],"CharacterVoiceJPKeys":["jp-one","jp-two"],
+         "CharacterVoiceUSKeys":["us-one","us-two"],"IsMultipleCharacterDisplay":true,"SwitchButtonNameKeys":["one","two"]}
+        """));
+    var restored = MessagePackSerializer.Deserialize<CharacterProfileMB>(MessagePackSerializer.Serialize(profile));
+    foreach (var value in new[] { profile, restored })
+        Require(value.Id == 550 && value.Birthday == 1225 && value.Height == 150 && value.Weight == 40
+            && value.CharacterVoiceJPKey == "legacy-jp" && value.CharacterVoiceUSKey == "legacy-us"
+            && value.SearchKeywordsJP.SequenceEqual(["twins"]) && value.Birthdays.SequenceEqual([1225, 1226])
+            && value.BloodTypes.SequenceEqual([1, 2]) && value.Heights.SequenceEqual([150, 151])
+            && value.Weights.SequenceEqual([40, 41]) && value.CharacterVoiceJPKeys.SequenceEqual(["jp-one", "jp-two"])
+            && value.CharacterVoiceUSKeys.SequenceEqual(["us-one", "us-two"]) && value.IsMultipleCharacterDisplay
+            && value.SwitchButtonNameKeys.SequenceEqual(["one", "two"]),
+            "5.5.0 multi-character profile fields or legacy scalar fields were lost during serialization");
+    var legacy = MessagePackSerializer.Deserialize<CharacterProfileMB>(MessagePackSerializer.ConvertFromJson(
+        """{"Id":1,"Birthday":101,"Height":160,"Weight":45,"CharacterVoiceJPKey":"single"}"""));
+    Require(legacy.Birthday == 101 && legacy.Height == 160 && legacy.Weight == 45 && legacy.CharacterVoiceJPKey == "single"
+        && !legacy.IsMultipleCharacterDisplay && legacy.Birthdays == null && legacy.BloodTypes == null
+        && legacy.Heights == null && legacy.Weights == null && legacy.CharacterVoiceJPKeys == null
+        && legacy.CharacterVoiceUSKeys == null && legacy.SwitchButtonNameKeys == null,
+        "Historical character profiles require 5.5.0 fields or acquire multi-character values");
+    var effects = MessagePackSerializer.Deserialize<Effect[]>(MessagePackSerializer.ConvertFromJson(
+        """[{"EffectType":1029,"EffectValue":20},{"EffectType":5029,"EffectValue":30},{"EffectType":5030,"EffectValue":40}]"""));
+    Require(effects.Select(e => e.EffectType).SequenceEqual([EffectType.ReceiveElementBonusDown, EffectType.ElementBonusDown, EffectType.ReceiveElementBonusUp]),
+        "5.5.0 element bonus effect numbers drifted");
+    var unlock = MessagePackSerializer.Deserialize<OpenContentMB>(MessagePackSerializer.ConvertFromJson(
+        """{"Id":1,"OpenContentType":5,"OpenContentValue":120}"""));
+    Require(unlock.OpenContentType == OpenContentType.MaxCharacterLevel && unlock.OpenContentValue == 120,
+        "Maximum character level unlock used reserved value 4 or lost its threshold");
+    var maintenance = MessagePackSerializer.Deserialize<MaintenanceFunctionType[]>(MessagePackSerializer.ConvertFromJson("[52,53,54]"));
+    Require(maintenance.SequenceEqual([MaintenanceFunctionType.WebStoreMerPay, MaintenanceFunctionType.WebStoreAeonPay, MaintenanceFunctionType.WebStoreAtokara]),
+        "5.5.0 web-store maintenance numbers drifted");
+
+    var equipmentBefore = MessagePackSerializer.Serialize(Masters.EquipmentTable.GetArray());
+    var spheresBefore = MessagePackSerializer.Serialize(Masters.SphereTable.GetArray());
+    try
+    {
+        Masters.EquipmentTable.Load(MessagePackSerializer.ConvertFromJson("""
+            [{"Id":5501,"SlotType":1,"EquipmentSetId":8},{"Id":5502,"SlotType":2,"EquipmentSetId":8}]
+            """));
+        var sync = new UserSyncData
+        {
+            UserEquipmentDtoInfos =
+            [
+                new() { Guid = "weapon", CharacterGuid = "hero", EquipmentId = 5501 },
+                new() { Guid = "sub", CharacterGuid = "hero", EquipmentId = 5502 },
+                new() { Guid = "unknown", CharacterGuid = "hero", EquipmentId = 5599 },
+                new() { Guid = "other", CharacterGuid = "another-hero", EquipmentId = 5501 }
+            ],
+            UserItemDtoInfo =
+            [
+                new() { ItemType = ItemType.Sphere, ItemId = 5501, ItemCount = 2 },
+                new() { ItemType = ItemType.Sphere, ItemId = 5599, ItemCount = 3 },
+                new() { ItemType = ItemType.Sphere, ItemId = 5502, ItemCount = 0 },
+                new() { ItemType = ItemType.Gold, ItemId = 5501, ItemCount = 1 }
+            ]
+        };
+        var slots = sync.GetUserEquipmentDtoInfoSlotTypeDictionaryByCharacterGuid("hero");
+        Require(slots.Count == Enum.GetValues<EquipmentSlotType>().Length
+            && slots[EquipmentSlotType.Weapon]?.Guid == "weapon" && slots[EquipmentSlotType.Sub]?.Guid == "sub"
+            && slots[EquipmentSlotType.Gauntlet] == null,
+            "A missing equipment master erased valid equipment or empty slots");
+        Require(sync.GetChangedSetEquipmentCount("hero", 8, EquipmentSlotType.Gauntlet) == 3
+            && sync.GetChangedSetEquipmentCount("hero", 8, EquipmentSlotType.Weapon) == 2
+            && sync.GetChangedSetEquipmentCount("hero", 9, EquipmentSlotType.Weapon) == 1
+            && sync.GetChangedSetEquipmentCount("", 8, EquipmentSlotType.Weapon) == 0
+            && sync.GetChangedSetEquipmentCount("hero", 0, EquipmentSlotType.Weapon) == 0,
+            "Prospective set count lost the replacement slot or counted unknown/other-character equipment");
+        Masters.EquipmentTable.Load(MessagePackSerializer.ConvertFromJson("[]"));
+        Require(sync.GetUserEquipmentDtoInfoSlotTypeDictionaryByCharacterGuid("hero").Values.All(v => v == null)
+            && sync.GetChangedSetEquipmentCount("hero", 8, EquipmentSlotType.Gauntlet) == 1,
+            "Unavailable equipment masters crash the slot list or the prospective set count");
+        Masters.SphereTable.Load(MessagePackSerializer.ConvertFromJson("""[{"Id":5501},{"Id":5502}]"""));
+        var spheres = sync.GetSpheres();
+        Require(spheres.Count == 1 && spheres[0].Item1.ItemId == 5501 && spheres[0].Item1.ItemCount == 2 && spheres[0].Item2.Id == 5501,
+            "Sphere list includes missing masters, empty stacks or unrelated items");
+    }
+    finally
+    {
+        Masters.EquipmentTable.Load(equipmentBefore);
+        Masters.SphereTable.Load(spheresBefore);
+    }
+    return Task.CompletedTask;
 }
 
 static Task CheckExecutionLogClear()
