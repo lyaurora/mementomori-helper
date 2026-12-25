@@ -20,11 +20,11 @@
 
 @code {
 
-    [Parameter]
-    public SubSkillResult SubSkillResult { get; set; }
+    [Parameter, EditorRequired]
+    public SubSkillResult SubSkillResult { get; set; } = null!;
 
     [Parameter]
-    public Dictionary<int, BattleSimulateUtil.UnitData> UnitDatas { get; set; }
+    public Dictionary<int, BattleSimulateUtil.UnitData> UnitDatas { get; set; } = [];
 
     private RenderFragment GetAttackDesc()
     {
@@ -55,69 +55,59 @@
                 {
                     <MudText Inline="true">无视</MudText>
                 };
-                break;
             case HitType.Hit:
                 return __builder =>
                 {
                     <MudText Inline="true">命中</MudText>
                     @(getDamangeHp())
                 };
-                break;
             case HitType.Miss:
                 return __builder =>
                 {
                     <MudText Inline="true">未命中</MudText>
                 };
-                break;
             case HitType.Critical:
                 return __builder =>
                 {
                     <MudText Inline="true"><b>暴击</b></MudText>
                     @(getDamangeHp(true))
                 };
-                break;
             case HitType.Shield1:
                 return __builder =>
                 {
                     <MudText Inline="true">护盾1</MudText>
                     @(getDamangeHp())
                 };
-                break;
             case HitType.Shield1Critical:
                 return __builder =>
                 {
                     <MudText Inline="true"><b>护盾1暴击</b></MudText>
                     @(getDamangeHp(true))
                 };
-                break;
             case HitType.Shield2:
                 return __builder =>
                 {
                     <MudText Inline="true">护盾2</MudText>
                     @(getDamangeHp())
                 };
-                break;
             case HitType.Shield2Critical:
                 return __builder =>
                 {
                     <MudText Inline="true"><b>护盾2暴击</b></MudText>
                     @(getDamangeHp(true))
                 };
-                break;
             case HitType.ShieldBreak:
                 return __builder =>
                 {
                     <MudText Inline="true">破盾</MudText>
                     @(getDamangeHp())
                 };
-                break;
             case HitType.ShieldBreakCritical:
                 return __builder =>
                 {
                     <MudText Inline="true"><b>破盾暴击</b></MudText>
                     @(getDamangeHp(true))
                 };
-                break;
             default:
                 throw new ArgumentOutOfRangeException();
         }
@@ -132,7 +122,6 @@
                 {
                     <MudText Inline="true">无</MudText>
                 };
-                break;
             case SkillDisplayType.Heal:
                 return __builder =>
                 {
@@ -145,28 +134,24 @@
                     <MudText Inline="true">物理攻击</MudText>
                     @(GetAttackDesc())
                 };
-                break;
             case SkillDisplayType.MagicAttack:
                 return __builder  =>
                 {
                     <MudText Inline="true">魔法攻击</MudText>
                     @(GetAttackDesc())
                 };
-                break;
             case SkillDisplayType.PhysicalDirectDamage:
                 return __builder  =>
                 {
                     <MudText Inline="true">直接物理伤害</MudText>
                     @(GetAttackDesc())
                 };
-                break;
             case SkillDisplayType.MagicDirectDamage:
                 return __builder  =>
                 {
                     <MudText Inline="true">直接魔法伤害</MudText>
                     @(GetAttackDesc())
                 };
-                break;
             case SkillDisplayType.HpDrain:
                 return __builder  =>
                 {
@@ -174,70 +159,60 @@
                     <MudText Inline="true" Color="Color.Success">+@SubSkillResult.ChangeHp</MudText>
                     <MudText Inline="true">当前 @SubSkillResult.TargetRemainHp</MudText>
                 };
-                break;
             case SkillDisplayType.Buff:
                 return __builder  =>
                 {
                     <MudText Inline="true" Color="Color.Success">增益</MudText>
                     @(GetAttackDesc())
                 };
-                break;
             case SkillDisplayType.DeBuff:
                 return __builder  =>
                 {
                     <MudText Inline="true" Color="Color.Error">弱化</MudText>
                     @(GetAttackDesc())
                 };
-                break;
             case SkillDisplayType.PhysicalCounterAttack:
                 return __builder  =>
                 {
                     <MudText Inline="true">物理攻击计数</MudText>
                     @(GetAttackDesc())
                 };
-                break;
             case SkillDisplayType.MagicCounterAttack:
                 return __builder  =>
                 {
                     <MudText Inline="true">魔法攻击计数</MudText>
                     @(GetAttackDesc())
                 };
-                break;
             case SkillDisplayType.PhysicalResonanceAttack:
                 return __builder  =>
                 {
                     <MudText Inline="true">物理攻击共鸣</MudText>
                     @(GetAttackDesc())
                 };
-                break;
             case SkillDisplayType.MagicResonanceAttack:
                 return __builder  =>
                 {
                     <MudText Inline="true">魔法攻击共鸣</MudText>
                     @(GetAttackDesc())
                 };
-                break;
             case SkillDisplayType.RemoveEffect:
                 return __builder  =>
                 {
                     <MudText Inline="true">移除效果</MudText>
                     @(GetAttackDesc())
                 };
-                break;
             case SkillDisplayType.BurstEffect:
                 return __builder  =>
                 {
                     <MudText Inline="true">即时发动</MudText>
                     @(GetAttackDesc())
                 };
-                break;
             case SkillDisplayType.Resurrection:
                 return __builder  =>
                 {
                     <MudText Inline="true">复活</MudText>
                     @(GetAttackDesc())
                 };
-                break;
             default:
                 throw new ArgumentOutOfRangeException();
         }

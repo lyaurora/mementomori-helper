@@ -18,7 +18,7 @@ public partial class MementoMoriFuncs
             var count = 100;
             var noTargetRounds = 0;
             var lostPlayerIds = new HashSet<long>();
-            var characterDetailInfoDict = new Dictionary<long, List<(string, CharacterDetailInfo)>>();
+            var characterDetailInfoDict = new Dictionary<long, List<(string?, CharacterDetailInfo?)>>();
             while (!token.IsCancellationRequested && count-- > 0)
             {
                 try
@@ -31,7 +31,7 @@ public partial class MementoMoriFuncs
                         return;
                     }
 
-                    List<(long PlayerId, long DefenseBattlePower, List<(long characterId, Func<Task<BattleParameter>> battleParameter)> characterDetailInfos)> list = new();
+                    List<(long PlayerId, long DefenseBattlePower, List<(long characterId, Func<Task<BattleParameter?>> battleParameter)> characterDetailInfos)> list = new();
 
                     foreach (var d in pvpInfoResponse.MatchingRivalList)
                     {
@@ -90,7 +90,7 @@ public partial class MementoMoriFuncs
     }
 
     private async Task<long> SelectLeagueTarget(Action<string> log, PvpOption pvpOption,
-        List<(long playerId, long defenseBattlePower, List<(long characterId, Func<Task<BattleParameter>> battleParameter)> chareacters)> playerInfoList,
+        List<(long playerId, long defenseBattlePower, List<(long characterId, Func<Task<BattleParameter?>> battleParameter)> chareacters)> playerInfoList,
         HashSet<long>? lostPlayerIds = null)
     {
         // playerInfoList: dict<playerId, dict<characterId, CharacterDetailInfo>>
@@ -153,13 +153,13 @@ public partial class MementoMoriFuncs
         }
     }
 
-    private List<(long characterId, Func<Task<BattleParameter>> battleParameter)> BuildPvpPlayerInfo(
-        Dictionary<long, List<(string guid, CharacterDetailInfo)>> characterDetailInfoDict,
+    private List<(long characterId, Func<Task<BattleParameter?>> battleParameter)> BuildPvpPlayerInfo(
+        Dictionary<long, List<(string? guid, CharacterDetailInfo?)>> characterDetailInfoDict,
         DeckUseContentType deckUseContentType,
         long playerId,
         List<(long characterId, string guid)> characters)
     {
-        var characterDetailInfos = new List<(long characterId, Func<Task<BattleParameter>> battleParameter)>();
+        var characterDetailInfos = new List<(long characterId, Func<Task<BattleParameter?>> battleParameter)>();
         foreach (var (characterId, guid) in characters)
         {
             characterDetailInfos.Add((characterId, async () =>
@@ -170,7 +170,7 @@ public partial class MementoMoriFuncs
                             var guids = allGuids.Where(d => !string.IsNullOrEmpty(d)).ToList();
                             if (guids.Count == 0)
                             {
-                                details = new List<(string, CharacterDetailInfo)> {(null, null), (null, null), (null, null), (null, null), (null, null)};
+                                details = new List<(string?, CharacterDetailInfo?)> {(null, null), (null, null), (null, null), (null, null), (null, null)};
                                 characterDetailInfoDict.Add(playerId, details);
                             }
                             else
@@ -181,7 +181,7 @@ public partial class MementoMoriFuncs
                                     TargetUserCharacterGuids = guids.ToList()
                                 })).CharacterDetailInfos;
 
-                                details = new List<(string, CharacterDetailInfo)>();
+                                details = new List<(string?, CharacterDetailInfo?)>();
                                 var index = 0;
                                 foreach (var guid1 in allGuids)
                                 {
@@ -211,7 +211,7 @@ public partial class MementoMoriFuncs
             var count = 100;
             var noTargetRounds = 0;
             var lostPlayerIds = new HashSet<long>();
-            var characterDetailInfoDict = new Dictionary<long, List<(string, CharacterDetailInfo)>>();
+            var characterDetailInfoDict = new Dictionary<long, List<(string?, CharacterDetailInfo?)>>();
             while (!token.IsCancellationRequested && count-- > 0)
             {
                 try
@@ -230,7 +230,7 @@ public partial class MementoMoriFuncs
                         return;
                     }
 
-                    var list = new List<(long playerId, long defenseBattlePower, List<(long characterId, Func<Task<BattleParameter>> battleParameter)> chareacters)>();
+                    var list = new List<(long playerId, long defenseBattlePower, List<(long characterId, Func<Task<BattleParameter?>> battleParameter)> chareacters)>();
                     foreach (var d in leagueInfoResponse.MatchingRivalList)
                     {
                         var characterDetailInfos = BuildPvpPlayerInfo(

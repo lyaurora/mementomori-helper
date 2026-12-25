@@ -71,25 +71,19 @@ namespace MementoMori.Ortega.Common.Utils
                     var characterMb = Masters.CharacterTable.GetById(itemId);
                     if (characterMb == null) return missing;
                     return Masters.TextResourceTable.Get("[CommonItemCharacterFragment]", characterMb.GetCombinedName());
-                    break;
                 }
                 case ItemType.DungeonBattleRelic:
                     return Name(Masters.DungeonBattleRelicTable.GetById(itemId)?.NameKey);
-                    break;
                 case ItemType.EquipmentSetMaterial:
                     return Name(Masters.EquipmentSetMaterialTable.GetById(itemId)?.NameKey);
-                    break;
                 case ItemType.Sphere:
                     return Name(Masters.SphereTable.GetById(itemId)?.NameKey);
-                    break;
                 case ItemType.TreasureChest:
                     return Name(Masters.TreasureChestTable.GetById(itemId)?.NameKey);
-                    break;
                 case ItemType.EquipmentSetMaterialBox:
                     return Name(Masters.EquipmentSetMaterialBoxTable.GetById(itemId)?.NameKey);
                 case ItemType.LevelLinkExp:
                     return Masters.LevelLinkTable.GetById(itemId)?.Memo ?? missing;
-                    break;
             }
 
             // Types without their own table (icon fragments, guild tower materials, newer item kinds) are plain ItemMB rows.
@@ -156,30 +150,22 @@ namespace MementoMori.Ortega.Common.Utils
                     // Fragment ids are EquipmentComposite ids; resolve the equipment through the composite row.
                     var equipmentCompositeMb = Masters.EquipmentCompositeTable.GetById(itemId);
                     return (equipmentCompositeMb == null ? null : Masters.EquipmentTable.GetById(equipmentCompositeMb.EquipmentId))?.RarityFlags.ToString() ?? missing;
-                    break;
                 case ItemType.Character:
                     return Masters.CharacterTable.GetById(itemId)?.RarityFlags.ToString() ?? missing;
-                    break;
                 case ItemType.CharacterFragment:
                     return Masters.CharacterTable.GetById(itemId)?.RarityFlags.ToString() ?? missing;
-                    break;
                 case ItemType.DungeonBattleRelic:
                     return Masters.DungeonBattleRelicTable.GetById(itemId)?.DungeonRelicRarityType.ToString() ?? missing;
-                    break;
                 case ItemType.EquipmentSetMaterial:
                     return Masters.EquipmentSetMaterialTable.GetById(itemId)?.ItemRarityFlags.ToString() ?? missing;
-                    break;
                 case ItemType.Sphere:
                     return Masters.SphereTable.GetById(itemId)?.RarityFlags.ToString() ?? missing;
-                    break;
                 case ItemType.TreasureChest:
                     return Masters.TreasureChestTable.GetById(itemId)?.ItemRarityFlags.ToString() ?? missing;
-                    break;
                 case ItemType.EquipmentSetMaterialBox:
                     return Masters.EquipmentSetMaterialBoxTable.GetById(itemId)?.ItemRarityFlags.ToString() ?? missing;
                 case ItemType.LevelLinkExp:
                     return "None";
-                    break;
             }
 
             return Masters.ItemTable.GetByItemTypeAndItemId(itemType, itemId)?.ItemRarityFlags.ToString() ?? ResourceStrings.Unknown;
@@ -469,7 +455,6 @@ namespace MementoMori.Ortega.Common.Utils
 
         public static string GetItemExpirationDate(ItemType itemType, long itemId)
         {
-            string text;
             // TextResourceTable <TextResourceTable>k__BackingField2;
             // object[] array2;
             // for (;;)

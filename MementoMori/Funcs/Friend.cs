@@ -196,7 +196,7 @@ public partial class MementoMoriFuncs
                             {TargetPlayerIdList = info.PlayerInfoList.Select(d => d.PlayerId).ToList()});
                         foreach (var l in response.AppliedPlayerIdList)
                         {
-                            var name = info.PlayerInfoList.Find(d => d.PlayerId == l).PlayerName;
+                            var name = info.PlayerInfoList.Find(d => d.PlayerId == l)?.PlayerName ?? l.ToString();
                             log($"{ResourceStrings.Auto_send_friend_requests}: {name}");
                         }
                     }

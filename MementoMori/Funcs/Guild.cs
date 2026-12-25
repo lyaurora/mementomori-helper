@@ -98,7 +98,9 @@ public partial class MementoMoriFuncs
 
                         // calculate character count
                         var characterCount = queue.TryDequeue(out var i) ? i : 1;
-                        var characterInfos = localGvgReceiver.OnUpdateDeployCharacterResponse.PartyCharacterInfos
+                        var deployment = localGvgReceiver.OnUpdateDeployCharacterResponse
+                            ?? throw new InvalidOperationException("The guild deployment response has not arrived.");
+                        var characterInfos = deployment.PartyCharacterInfos
                             .Where(d => !d.IsDeployed)
                             .OrderByDescending(d => d.UserGvgCharacterInfo.BattlePower)
                             .Take(characterCount).ToList();

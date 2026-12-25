@@ -16,6 +16,4 @@ public static class LocalRaidQuestInfoTable
     {
         return null;
     }
-
-    private static Dictionary<long, LocalRaidQuestInfo> _localRaidQuestInfoDict;
 }

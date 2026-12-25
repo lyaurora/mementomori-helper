@@ -66,11 +66,11 @@ public partial class MementoNetworkManager : IDisposable
     // Follow the process-wide game text so requests always match it, including per-account instances and master auto-updates.
     public LanguageType LanguageType => TextResourceTable.LanguageType;
 
-    public static string AssetCatalogUriFormat { get; private set; }
-    public static string AssetCatalogFixedUriFormat { get; private set; }
-    public static string MasterUriFormat { get; private set; }
-    public static string NoticeBannerImageUriFormat { get; private set; }
-    public static AppAssetVersionInfo AppAssetVersionInfo { get; private set; }
+    public static string? AssetCatalogUriFormat { get; private set; }
+    public static string? AssetCatalogFixedUriFormat { get; private set; }
+    public static string? MasterUriFormat { get; private set; }
+    public static string? NoticeBannerImageUriFormat { get; private set; }
+    public static AppAssetVersionInfo? AppAssetVersionInfo { get; private set; }
 
     public MeMoriHttpClientHandler MoriHttpClientHandler { get; private set; }
 
@@ -106,7 +106,7 @@ public partial class MementoNetworkManager : IDisposable
             _masterDataUpdateTask ??= Task.Run(AutoUpdateMasterData);
     }
 
-    public async Task Initialize(Action<string> log = null, CancellationToken cancellationToken = default)
+    public async Task Initialize(Action<string>? log = null, CancellationToken cancellationToken = default)
     {
         var response = await GetResponse<GetDataUriRequest, GetDataUriResponse>(new GetDataUriRequest {CountryCode = "CN"}, log, cancellationToken: cancellationToken);
         AssetCatalogUriFormat = response.AssetCatalogUriFormat;
@@ -114,12 +114,13 @@ public partial class MementoNetworkManager : IDisposable
         MasterUriFormat = response.MasterUriFormat;
         NoticeBannerImageUriFormat = response.NoticeBannerImageUriFormat;
         AppAssetVersionInfo = response.AppAssetVersionInfo;
-        if (!string.IsNullOrEmpty(AppAssetVersionInfo?.Version))
+        var version = response.AppAssetVersionInfo?.Version;
+        if (!string.IsNullOrEmpty(version))
         {
-            _sharedAppVersion = AppAssetVersionInfo.Version;
-            if (_authOption.Value.AppVersion != AppAssetVersionInfo.Version)
-                _authOption.Update(x => x.AppVersion = AppAssetVersionInfo.Version);
-            MoriHttpClientHandler.AppVersion = AppAssetVersionInfo.Version;
+            _sharedAppVersion = version;
+            if (_authOption.Value.AppVersion != version)
+                _authOption.Update(x => x.AppVersion = version);
+            MoriHttpClientHandler.AppVersion = version;
         }
     }
 
@@ -243,7 +244,7 @@ public partial class MementoNetworkManager : IDisposable
     private static Array? ValidateMasterData(string name, byte[] bytes)
     {
         var type = typeof(CharacterMB).Assembly.GetType($"MementoMori.Ortega.Share.Master.Data.{name}");
-        return type == null ? null : (Array)MessagePackSerializer.Deserialize(type.MakeArrayType(), bytes);
+        return type == null ? null : (Array?)MessagePackSerializer.Deserialize(type.MakeArrayType(), bytes);
     }
 
     public static bool HasUsableMasterData()
@@ -290,9 +291,10 @@ public partial class MementoNetworkManager : IDisposable
 
     public async Task DownloadAssets(string gameOs, string assetsPath, string assetsTmpPath, CancellationToken cancellationToken)
     {
+        var assetCatalogUriFormat = AssetCatalogFixedUriFormat ?? throw new InvalidOperationException("Initialize the network manager before downloading assets.");
         _logger.LogInformation("Downloading asset catalog...");
         var name = $"{gameOs}/{MoriHttpClientHandler.OrtegaAssetVersion}.json";
-        var assetCatalogUrl = string.Format(AssetCatalogFixedUriFormat, name);
+        var assetCatalogUrl = string.Format(assetCatalogUriFormat, name);
         _logger.LogInformation($"download {assetCatalogUrl}");
 
         var content = await _unityHttpClient.GetStringAsync(assetCatalogUrl, cancellationToken);
@@ -316,7 +318,8 @@ public partial class MementoNetworkManager : IDisposable
             if (location.Data is ClassJsonObject classJsonObject)
             {
                 var json = JObject.Parse(classJsonObject.JsonText);
-                var bundleSize = json.GetValue("m_BundleSize").Value<int>();
+                var bundleSize = json.GetValue("m_BundleSize")?.Value<int>()
+                    ?? throw new InvalidDataException("The asset catalog entry has no bundle size.");
                 var fileinfo = new FileInfo(localPath);
                 if (fileinfo.Exists && fileinfo.Length == bundleSize) return;
             }
@@ -325,7 +328,7 @@ public partial class MementoNetworkManager : IDisposable
                 if (File.Exists(localPath)) return;
             }
 
-            var bundleUrl = string.Format(AssetCatalogFixedUriFormat, $"{gameOs}/{bundleId}");
+            var bundleUrl = string.Format(assetCatalogUriFormat, $"{gameOs}/{bundleId}");
             _logger.LogInformation($"download {bundleUrl}");
             var bytes = await ExecWithRetry(async () => await _unityHttpClient.GetByteArrayAsync(bundleUrl, token), cancellationToken: token);
             var localTmpPath = Path.Combine(assetsTmpPath, bundleId);
@@ -366,21 +369,21 @@ public partial class MementoNetworkManager : IDisposable
         return hash;
     }
 
-    public async Task<List<PlayerDataInfo>> GetPlayerDataInfoList(LoginRequest loginRequest, Action<string> log = null, CancellationToken cancellationToken = default)
+    public async Task<List<PlayerDataInfo>> GetPlayerDataInfoList(LoginRequest loginRequest, Action<string>? log = null, CancellationToken cancellationToken = default)
     {
         _lastLoginRequest = loginRequest;
         var authLoginResp = await GetResponse<LoginRequest, LoginResponse>(loginRequest, log, cancellationToken: cancellationToken);
         return authLoginResp.PlayerDataInfoList;
     }
 
-    public async Task Login(long worldId, Action<string> log = null, CancellationToken cancellationToken = default)
+    public async Task Login(long worldId, Action<string>? log = null, CancellationToken cancellationToken = default)
     {
         var authLoginResp = await GetResponse<LoginRequest, LoginResponse>(_lastLoginRequest, log, cancellationToken: cancellationToken);
         var playerDataInfo = authLoginResp.PlayerDataInfoList.First(x => x.WorldId == worldId);
         await Login(playerDataInfo, log, cancellationToken);
     }
 
-    public async Task Login(PlayerDataInfo playerDataInfo, Action<string> log = null, CancellationToken cancellationToken = default)
+    public async Task Login(PlayerDataInfo playerDataInfo, Action<string>? log = null, CancellationToken cancellationToken = default)
     {
         var timeServerId = playerDataInfo.WorldId / 1000;
         var timeServerMb = TimeServerTable.GetById(timeServerId);
@@ -399,7 +402,7 @@ public partial class MementoNetworkManager : IDisposable
         GuildPositionType = loginPlayerResp.GuildSyncData?.PlayerGuildPositionType ?? PlayerGuildPositionType.None;
     }
 
-    public async Task SetServerHost(long worldId, Action<string> log = null, CancellationToken cancellationToken = default)
+    public async Task SetServerHost(long worldId, Action<string>? log = null, CancellationToken cancellationToken = default)
     {
         var resp = await GetResponse<GetServerHostRequest, GetServerHostResponse>(new GetServerHostRequest {WorldId = worldId}, log, cancellationToken: cancellationToken);
         _apiHost = new Uri(resp.ApiHost);

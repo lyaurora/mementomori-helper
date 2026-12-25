@@ -57,7 +57,7 @@ public class MainActivity : MauiAppCompatActivity, AndroidView.IOnApplyWindowIns
         _contentRoot = FindViewById(Android.Resource.Id.Content);
         if (_contentRoot != null)
         {
-            // Android 15 (API 35) 强制 edge-to-edge：把系统栏避让加在外层内容容器而非 WebView 本身，
+            // Android 15+ (API 35+) 强制 edge-to-edge：把系统栏避让加在外层内容容器而非 WebView 本身，
             // 避免 Chromium 忽略 WebView padding 导致的点击坐标偏移，并消费 Insets 防止 MAUI 子布局二次避让。
             _contentRoot.SetOnApplyWindowInsetsListener(this);
             _contentRoot.RequestApplyInsets();
@@ -224,7 +224,7 @@ public class MainActivity : MauiAppCompatActivity, AndroidView.IOnApplyWindowIns
 #pragma warning restore CA1422, CS0618
         }
 
-        // WindowInsetsControllerCompat handles API 24-35 cleanly without clobbering existing SystemUiVisibility layout flags.
+        // WindowInsetsControllerCompat preserves existing SystemUiVisibility layout flags across supported Android versions.
         var controller = WindowCompat.GetInsetsController(Window, Window.DecorView);
         if (controller != null)
         {

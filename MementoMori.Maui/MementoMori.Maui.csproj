@@ -88,7 +88,7 @@
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
         <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
-        <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.15" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.16" />
         <PackageReference Include="Quartz" Version="3.22.11" />
         <PackageReference Include="Quartz.Extensions.DependencyInjection" Version="3.22.11" />
         <PackageReference Include="Injectio" Version="4.1.0" PrivateAssets="all" />

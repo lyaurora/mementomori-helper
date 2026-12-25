@@ -25,7 +25,10 @@ public partial class MementoMoriFuncs
                 foreach (var gachaCaseInfo in gachaListResponse.GachaCaseInfoList ?? [])
                 {
                     var userItems = (UserSyncData.UserItemDtoInfo ?? []).ToList();
+                    // Existing allowlists remain authoritative until their configuration is migrated.
+#pragma warning disable CS0618
                     var autoConsumeItems = GameConfig.GachaConfig.AutoGachaConsumeUserItems ?? [];
+#pragma warning restore CS0618
                     var buttonInfo = gachaCaseInfo.GachaButtonInfoList?.OrderByDescending(d => d.LotteryCount)
                         .FirstOrDefault(d => !ignoredButtonId.Contains(d.GachaButtonId) && (IsFreeButton(d) || autoConsumeItems.Exists(consumeUserItem => CheckCount(d, userItems, consumeUserItem.ItemType, consumeUserItem.ItemId))));
                     if (buttonInfo == null) continue;

@@ -88,7 +88,7 @@ public static class BountyQuestAutoFormationUtil
                 // match the required element types and rarity
                 do
                 {
-                    UserCharacterDtoInfo target = null;
+                    UserCharacterDtoInfo? target;
                     if (requiredRarityCount > 0)
                         target = GetCharacterByRarity(userCharacterDtoInfos, selectedCharacterGuids, selectedCharacterId, bountyQuestData.Rarity, requiredElementTypes);
                     else
@@ -133,12 +133,12 @@ public static class BountyQuestAutoFormationUtil
         return bountyQuestStartInfos;
     }
 
-    public static UserCharacterDtoInfo GetCharacterByRarity(
+    public static UserCharacterDtoInfo? GetCharacterByRarity(
         List<UserCharacterDtoInfo> userCharacterDtoInfos,
         List<string> guids,
         List<long> characterIds,
         CharacterRarityFlags rarityFlags = CharacterRarityFlags.None,
-        List<ElementType> elementTypes = null)
+        List<ElementType>? elementTypes = null)
     {
         foreach (var dtoInfo in userCharacterDtoInfos)
         {

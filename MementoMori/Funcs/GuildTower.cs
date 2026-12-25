@@ -55,6 +55,8 @@ public partial class MementoMoriFuncs
                     var entryCharacters = (guildTowerInfo.GuildTowerEntryCharacterList ?? [])
                         .Select(d => new { tc = d, cha = UserSyncData.GetUserCharacterInfoByUserCharacterGuid(d.CharacterGuid) })
                         .Where(d => d.cha != null && CharacterTable.GetById(d.cha.CharacterId) != null)
+                        // The filter above guarantees the projected character is present.
+                        .Select(d => new { d.tc, cha = d.cha! })
                         .ToList();
                     if (entryCharacters.Count == 0) break;
 

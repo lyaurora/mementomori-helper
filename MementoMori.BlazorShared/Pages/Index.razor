@@ -97,8 +97,8 @@ else
                 </div>
                 <div class="hero-quote">@Tr("[MyPagePlayerInformationCommentLabel]") · <b>@status?.Comment</b></div>
                 @{
-                    var free = Funcs.UserSyncData.GetUserItemCount(ItemType.CurrencyFree, 1);
-                    var paid = Funcs.UserSyncData.GetUserItemCount(ItemType.CurrencyPaid, 0);
+                    var free = Funcs.UserSyncData?.GetUserItemCount(ItemType.CurrencyFree, 1) ?? 0;
+                    var paid = Funcs.UserSyncData?.GetUserItemCount(ItemType.CurrencyPaid, 0) ?? 0;
                 }
                 <div class="tiles">
                     <div class="tile is-wide">
@@ -199,7 +199,7 @@ else
                         <div class="quick-action-content quick-action-form">
                             <MudSelect T="long" @bind-Value="@selectedTargetQuerstId" Label="@ResourceStrings.StopAfterSpecifiedStage" Variant="Variant.Outlined" Margin="Margin.Dense">
                                 <MudSelectItem T="long" Value="0">@ResourceStrings.NoStop</MudSelectItem>
-                                @foreach (var quest in QuestTable.GetArray().Where(d => d.BaseBattlePower > 0 && d.Id > Funcs.UserSyncData.UserBattleBossDtoInfo?.BossClearMaxQuestId).Take(50))
+                                @foreach (var quest in QuestTable.GetArray().Where(d => d.BaseBattlePower > 0 && d.Id > Funcs.UserSyncData?.UserBattleBossDtoInfo?.BossClearMaxQuestId).Take(50))
                                 {
                                     <MudSelectItem T="long" Value="quest.Id">@quest.Memo</MudSelectItem>
                                 }
@@ -574,7 +574,7 @@ else
         var dialog = await DialogService.ShowAsync<SelectPlayer>(ResourceStrings.SelectPlayer, parameters, new DialogOptions() {CloseButton = true});
         var result = await dialog.Result;
 
-        if (!result.Canceled && result.Data is PlayerDataInfoEx playerDataInfoEx && playerDataInfoEx.PlayerDataInfo is PlayerDataInfo playerDataInfo)
+        if (result is { Canceled: false } && result.Data is PlayerDataInfoEx playerDataInfoEx && playerDataInfoEx.PlayerDataInfo is PlayerDataInfo playerDataInfo)
         {
             await funcs.Login(playerDataInfo, playerDataInfoEx.AutoLoginThisWorld);
         }

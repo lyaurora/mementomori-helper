@@ -156,7 +156,6 @@ namespace MementoMori.Ortega.Share.Data.Item
 		public static List<IUserItem> MergeSameItem(IEnumerable<IUserItem> itemList)
 		{
 			throw new NotImplementedException();
-			return itemList.ToList();
 			// int num = 0;
 			// Dictionary<ItemType, Dictionary<long, long>> dictionary = new Dictionary();
 			// List<IUserItem> list = new List();

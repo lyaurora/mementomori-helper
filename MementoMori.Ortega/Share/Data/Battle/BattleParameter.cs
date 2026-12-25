@@ -94,12 +94,10 @@ namespace MementoMori.Ortega.Share.Data.Battle
         private int DefaultIdLessThanZero(int n)
         {
             return n;
-            return n <= 0 ? 0 : n;
         }   
         private long DefaultIdLessThanZero(long n)
         {
             return n;
-            return n <= 0 ? 0 : n;
         }
 
         public long GetParameter(BattleParameterType parameterType)

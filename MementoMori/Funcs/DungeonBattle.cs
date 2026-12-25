@@ -184,6 +184,7 @@ public partial class MementoMoriFuncs
                 // 检查用户编队
                 var battleCharacterGuids = new List<string>();
                 var userDeckDtoInfo = UserSyncData.UserDeckDtoInfos.Find(d => d.DeckUseContentType == DeckUseContentType.DungeonBattle);
+                if (userDeckDtoInfo == null) throw new InvalidOperationException("The dungeon battle deck is missing.");
                 foreach (var characterGuid in userDeckDtoInfo.GetUserCharacterGuids())
                 {
                     var characterDtoInfo = battleInfoResponse.UserDungeonBattleCharacterDtoInfos.Find(d => d.Guid == characterGuid);
@@ -232,7 +233,7 @@ public partial class MementoMoriFuncs
                     });
             }
 
-            DungeonBattleGrid SelectNextGrid()
+            DungeonBattleGrid? SelectNextGrid()
             {
                 // 如果当前层还没有计算过最佳路径，或者最佳路径不包含当前节点，重新从当前节点计算
                 if (!layerBestPaths.TryGetValue(layer, out var bestPath) || bestPath.All(d => d.DungeonGridGuid != currentGrid.Grid.DungeonGridGuid))
@@ -593,17 +594,19 @@ public partial class MementoMoriFuncs
                     {
                         // 选择加成奖励
                         var relicId = 0L;
+                        var rewardRelicIds = battleInfoResponse.RewardRelicIds
+                            ?? throw new InvalidDataException("The dungeon reward relic list is missing.");
 
                         foreach (var info in GameConfig.DungeonBattleRelicSort ?? [])
                         {
-                            if (battleInfoResponse.RewardRelicIds.Contains(info.Id))
+                            if (rewardRelicIds.Contains(info.Id))
                             {
                                 relicId = info.Id;
                                 break;
                             }
                         }
 
-                        if (relicId == 0) relicId = battleInfoResponse.RewardRelicIds?.FirstOrDefault() ?? 0;
+                        if (relicId == 0) relicId = rewardRelicIds.FirstOrDefault();
 
                         var rewardBattleReceiveRelicResponse =
                             await GetResponse<RewardBattleReceiveRelicRequest, RewardBattleReceiveRelicResponse>(

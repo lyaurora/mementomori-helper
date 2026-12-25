@@ -10,6 +10,8 @@
 @using MementoMori.WebUI.UI
 @inject AtlasManager AtlasManager
 
+@if (equipmentMb != null && baseEffect != null)
+{
 <div class="equipment-info @(MiniMode ? "equipment-info-compact" : "")">
     <section class="equipment-section">
         <div class="equipment-name-row">
@@ -168,7 +170,7 @@
         var equippedSpheres = new[] {EquipmentDtoInfo.SphereId1, EquipmentDtoInfo.SphereId2, EquipmentDtoInfo.SphereId3, EquipmentDtoInfo.SphereId4}
             .Where(d => d > 0)
             .Select(id => Masters.SphereTable.GetById(id))
-            .Where(mb => mb != null)
+            .OfType<SphereMB>()
             .ToList();
         <section class="equipment-section">
             <h3 class="equipment-section-title">@Tr("[CommonSphereLabel]")</h3>
@@ -202,11 +204,12 @@
         </section>
     }
 </div>
+}
 
 @code {
 
-    [Parameter]
-    public UserEquipmentDtoInfo EquipmentDtoInfo { get; set; }
+    [Parameter, EditorRequired]
+    public UserEquipmentDtoInfo EquipmentDtoInfo { get; set; } = null!;
 
     [Parameter]
     public int ChangedSetEquipmentCount { get; set; }
@@ -214,17 +217,24 @@
     [Parameter]
     public bool MiniMode { get; set; }
 
-    private EquipmentMB equipmentMb { get; set; }
+    private EquipmentMB? equipmentMb { get; set; }
 
-    private string equipmentName { get; set; }
+    private string equipmentName { get; set; } = string.Empty;
 
-    private BattleParameterChangeInfo baseEffect { get; set; }
+    private BattleParameterChangeInfo? baseEffect { get; set; }
 
     private SacredTreasureType sacredType { get; set; }
 
     protected override void OnParametersSet()
     {
         equipmentMb = Masters.EquipmentTable.GetById(EquipmentDtoInfo.EquipmentId);
+        if (equipmentMb == null)
+        {
+            equipmentName = string.Empty;
+            baseEffect = null;
+            sacredType = SacredTreasureType.None;
+            return;
+        }
         equipmentName = Tr(equipmentMb.NameKey);
         baseEffect = EquipmentUtil.GetEquipmentReinforcementBaseParameter(EquipmentDtoInfo.EquipmentId, EquipmentDtoInfo.ReinforcementLv);
         sacredType = EquipmentDtoInfo.GetSacredTreasureType();

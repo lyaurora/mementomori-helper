@@ -1,6 +1,8 @@
 ﻿using MementoMori.Ortega.Share.Master.Data;
 using MementoMori.Ortega.Share.Utils;
 
+#nullable enable annotations
+
 namespace MementoMori.Ortega.Share.Master.Table
 {
     public class BountyQuestEventTable : TableBase<BountyQuestEventMB>

@@ -220,7 +220,8 @@ public class LocalRaidCreateRoomReceiver : LocalRaidBaseReceiver
 {
     private readonly int _waitSeconds;
     private readonly object _loopLock = new();
-    private volatile LocalRaidPartyInfo _party;
+    // StartBattle assigns a non-null party before it starts the only reader loop.
+    private volatile LocalRaidPartyInfo _party = null!;
     private bool _loopRunning;
     private bool _pendingStart;
 

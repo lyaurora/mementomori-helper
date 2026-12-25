@@ -2,9 +2,9 @@
 
 public class AccountInfo
 {
-    public string Name { get; set; }
+    public string? Name { get; set; }
     public long UserId { get; set; }
-    public string ClientKey { get; set; }
+    public string? ClientKey { get; set; }
     public bool AutoLogin { get; set; }
     public long AutoLoginWorldId { get; set; }
 
@@ -12,5 +12,5 @@ public class AccountInfo
     public DateTimeOffset? PauseUntil { get; set; }
 
     // ortegauuid device id, kept per account like the client's stored UUID (the server never issues one)
-    public string OrtegaUuid { get; set; }
+    public string? OrtegaUuid { get; set; }
 }

@@ -75,7 +75,7 @@ namespace MementoMori.WebUI.UI
             };
         }
 
-        public string GetCharacterFrameDecoration(CharacterRarityFlags characterRarityFlags)
+        public string? GetCharacterFrameDecoration(CharacterRarityFlags characterRarityFlags)
         {
             if ((ClientConst.Icon.NeedFrameDecorationCharacterRarityFlags & characterRarityFlags) == characterRarityFlags)
             {

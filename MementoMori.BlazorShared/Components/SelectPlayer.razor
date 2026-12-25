@@ -28,10 +28,10 @@
 @code {
 
     [CascadingParameter]
-    IMudDialogInstance MudDialog { get; set; }
+    IMudDialogInstance MudDialog { get; set; } = null!;
 
     [Parameter]
-    public List<PlayerDataInfo> PlayerDataInfos { get; set; }
+    public List<PlayerDataInfo> PlayerDataInfos { get; set; } = [];
 
     private readonly PlayerDataInfoEx playerDataInfo = new();
 

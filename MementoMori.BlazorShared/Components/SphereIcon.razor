@@ -37,8 +37,8 @@
 
 @code {
 
-    [Parameter]
-    public SphereMB SphereMb { get; set; }
+    [Parameter, EditorRequired]
+    public SphereMB SphereMb { get; set; } = null!;
 
     [Parameter]
     public long Count { get; set; }

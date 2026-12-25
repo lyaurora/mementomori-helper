@@ -13,7 +13,7 @@ public partial class BattleLogManager
     private readonly IWritableOptions<GameConfig> _writableGameConfig;
     private readonly ILogger<BattleLogManager> _logger;
 
-    public async Task SaveBattleLog(BattleResult battleResult, string prefix, string middle, string autoDeletePrefix = null, int autoDeletePreserveCount = 20)
+    public async Task SaveBattleLog(BattleResult battleResult, string prefix, string middle, string? autoDeletePrefix = null, int autoDeletePreserveCount = 20)
     {
         if (!_writableGameConfig.Value.RecordBattleLog) return;
         // Logging a battle must never change battle-loop control flow.

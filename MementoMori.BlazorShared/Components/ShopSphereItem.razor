@@ -72,11 +72,11 @@
 
 @code {
 
-    [Parameter]
-    public SphereMB SphereMb { get; set; }
+    [Parameter, EditorRequired]
+    public SphereMB SphereMb { get; set; } = null!;
 
-    [Parameter]
-    public TradeShopTabInfo Tab { get; set; }
+    [Parameter, EditorRequired]
+    public TradeShopTabInfo Tab { get; set; } = null!;
 
     [Parameter]
     public EventCallback OnPurchased { get; set; }
@@ -84,9 +84,9 @@
     private int _buyCount = 1;
     private int _buyLv = 1;
     private bool _buying;
-    private string _itemName;
+    private string _itemName = string.Empty;
 
-    private MementoMoriFuncs ViewModel;
+    private MementoMoriFuncs ViewModel => Funcs;
 
     private int MaxBuyCount
     {
@@ -189,7 +189,6 @@
 
     protected override Task AccountChanged()
     {
-        ViewModel = Funcs;
         if (SphereMb != null) _itemName = Masters.TextResourceTable.Get(SphereMb.NameKey);
         return Task.CompletedTask;
     }

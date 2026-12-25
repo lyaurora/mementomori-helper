@@ -136,7 +136,7 @@
                 {
                     CharacterGuid = d.CharacterGuid, CharacterName = name, EquipmentGuid = d.Guid, EquipmentName = equipmentName, UserEquipmentDtoInfo = d
                 };
-            }).Where(d => d != null)
+            }).OfType<CharacterEquipment>()
             .Where(d => d.CharacterGuid == obj?.Guid)
             .OrderBy(d => EquipmentTable.GetById(d.UserEquipmentDtoInfo.EquipmentId)?.SlotType).ToList() ?? [];
         if (resetTarget)

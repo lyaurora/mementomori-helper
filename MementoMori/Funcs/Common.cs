@@ -103,7 +103,7 @@ public partial class MementoMoriFuncs : ReactiveObject, IDisposable
     public bool IsQuickActionExecuting { get; private set; }
 
     [Reactive]
-    public string TrainingEquipmentGuid { get; set; }
+    public string? TrainingEquipmentGuid { get; set; }
 
     [Reactive]
     public BaseParameterType EquipmentTrainingTargetType { get; set; }
@@ -151,8 +151,25 @@ public partial class MementoMoriFuncs : ReactiveObject, IDisposable
 
     public async Task<List<PlayerDataInfo>> GetPlayerDataInfo(bool forceRefresh = false)
     {
-        var clientKey = _accountManager.GetAccountInfo(UserId).ClientKey;
+        var accountInfo = _accountManager.GetAccountInfo(UserId) ?? throw new InvalidOperationException("The account is no longer configured.");
+        if (!forceRefresh && LoginOk && _playerDataInfos is { } cached && _playerDataInfosKey == accountInfo.ClientKey) return cached;
+
+        List<PlayerDataInfo>? playerDataInfos = null;
+        // A title-screen login must not interrupt the account's login/world-selection sequence.
+        // Recheck the cache after waiting: a login ahead of us may have populated it.
+        await ExecuteExclusive(async _ => playerDataInfos = await GetPlayerDataInfoCore(forceRefresh));
+        return playerDataInfos ?? throw new InvalidDataException("The account login response did not contain a character list.");
+    }
+
+    // The caller owns the account execution lock; AutoLogin already holds it for the full login sequence.
+    private async Task<List<PlayerDataInfo>> GetPlayerDataInfoCore(bool forceRefresh = false)
+    {
+        var accountInfo = _accountManager.GetAccountInfo(UserId) ?? throw new InvalidOperationException("The account is no longer configured.");
+        var clientKey = accountInfo.ClientKey;
         if (!forceRefresh && LoginOk && _playerDataInfos != null && _playerDataInfosKey == clientKey) return _playerDataInfos;
+        OperationCancellation.ThrowIfCancellationRequested();
+        LoginOk = false;
+        if (_chat != null) await _chat.ResetAsync();
         var reqBody = new LoginRequest
         {
             ClientKey = clientKey,

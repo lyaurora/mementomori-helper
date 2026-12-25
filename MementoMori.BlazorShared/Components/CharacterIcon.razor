@@ -94,8 +94,8 @@
 
 @code {
 
-    [Parameter]
-    public UserCharacterInfo UserCharacterInfo { get; set; }
+    [Parameter, EditorRequired]
+    public UserCharacterInfo UserCharacterInfo { get; set; } = null!;
 
     [Parameter]
     public int Size { get; set; } = 128;

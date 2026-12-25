@@ -67,7 +67,6 @@ public static class BattleSimulateUtil
                 var characterMb = CharacterTable.GetById(battleFieldCharacter.UnitId);
                 var characterName = TextResourceTable.Get(characterMb.NameKey);
                 return new UnitData {Name = characterName, Level = battleFieldCharacter.CharacterLevel, IsAttacker = battleFieldCharacter.DefaultPosition.IsAttacker};
-                break;
             }
             // case UnitType.AutoBattleEnemy:
             //     break;
@@ -80,7 +79,6 @@ public static class BattleSimulateUtil
                 var bossBattleEnemyMb = BossBattleEnemyTable.GetById(battleFieldCharacter.UnitId);
                 var bossBattleEnemyName = TextResourceTable.Get(bossBattleEnemyMb.NameKey);
                 return new UnitData {Name = bossBattleEnemyName, Level = bossBattleEnemyMb.EnemyRank, IsAttacker = battleFieldCharacter.DefaultPosition.IsAttacker};
-                break;
             }
             // case UnitType.TowerBattleEnemy:
             //     break;
@@ -93,7 +91,7 @@ public static class BattleSimulateUtil
 
     public class UnitData
     {
-        public string Name { get; set; }
+        public string Name { get; set; } = "";
         public long Level { get; set; }
         public bool IsAttacker { get; set; }
     }

@@ -4,9 +4,9 @@ namespace MementoMori.BlazorShared.Models;
 
 public class CharacterEquipment
 {
-    public string CharacterGuid { get; set; }
-    public string CharacterName { get; set; }
-    public string EquipmentGuid { get; set; }
-    public string EquipmentName { get; set; }
-    public UserEquipmentDtoInfo UserEquipmentDtoInfo { get; set; }
+    public required string CharacterGuid { get; set; }
+    public required string CharacterName { get; set; }
+    public required string EquipmentGuid { get; set; }
+    public required string EquipmentName { get; set; }
+    public required UserEquipmentDtoInfo UserEquipmentDtoInfo { get; set; }
 }

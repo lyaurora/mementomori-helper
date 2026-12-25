@@ -1,5 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using System.Globalization;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using AutoCtor;
 using Injectio.Attributes;
@@ -177,7 +178,7 @@ public partial class AccountManager : ReactiveObject
             {
                 TextResourceTable.Load();
             }
-            catch (FileNotFoundException)
+            catch (IOException e) when (e is FileNotFoundException or DirectoryNotFoundException)
             {
                 // Master data may not have been downloaded yet during early startup.
             }
@@ -217,8 +218,8 @@ public partial class AccountManager : ReactiveObject
             var account = new Account
             {
                 AccountInfo = _authOption.Value.Accounts.FirstOrDefault(x => x.UserId == userId),
-                NetworkManager = _serviceProvider.GetService<MementoNetworkManager>(),
-                Funcs = _serviceProvider.GetService<MementoMoriFuncs>()
+                NetworkManager = _serviceProvider.GetRequiredService<MementoNetworkManager>(),
+                Funcs = _serviceProvider.GetRequiredService<MementoMoriFuncs>()
             };
             account.Funcs.NetworkManager = account.NetworkManager;
             account.Funcs.UserId = userId;
@@ -257,7 +258,7 @@ public partial class AccountManager : ReactiveObject
         return _accounts.ContainsKey(userId);
     }
 
-    public bool TryGet(long userId, out Account account) => _accounts.TryGetValue(userId, out account);
+    public bool TryGet(long userId, [NotNullWhen(true)] out Account? account) => _accounts.TryGetValue(userId, out account);
 
     public void AddAccountInfo(long userId, string clientKey, string name, bool autoLogin)
     {
@@ -275,7 +276,7 @@ public partial class AccountManager : ReactiveObject
         UpdateAccountInfo(userId);
     }
 
-    public AccountInfo GetAccountInfo(long userId)
+    public AccountInfo? GetAccountInfo(long userId)
     {
         return _authOption.Value.Accounts.FirstOrDefault(x => x.UserId == userId);
     }
@@ -287,6 +288,8 @@ public partial class AccountManager : ReactiveObject
 
     public void MigrateToAccountArray()
     {
+        // The pre-account fields remain readable only at this migration boundary.
+#pragma warning disable CS0612
         if (_authOption.Value.Accounts.Count == 0 && _authOption.Value.UserId > 0 && !_authOption.Value.ClientKey.IsNullOrEmpty())
         {
             _authOption.Update(opt =>
@@ -303,6 +306,7 @@ public partial class AccountManager : ReactiveObject
                 };
             });
         }
+#pragma warning restore CS0612
     }
 
     public async Task AutoLogin(CancellationToken cancellationToken = default)
@@ -359,7 +363,10 @@ public partial class AccountManager : ReactiveObject
 
 public class Account
 {
-    public AccountInfo AccountInfo { get; set; }
-    public MementoNetworkManager NetworkManager { get; set; }
-    public MementoMoriFuncs Funcs { get; set; }
+    // Transient accounts used while importing a client key have no saved configuration yet.
+    public AccountInfo? AccountInfo { get; set; }
+
+    // AccountManager.Get assigns both services before publishing the account in its dictionary.
+    public MementoNetworkManager NetworkManager { get; set; } = null!;
+    public MementoMoriFuncs Funcs { get; set; } = null!;
 }

@@ -45,7 +45,8 @@
                 var desc = filter.FilterStrategy switch
                 {
                     CharacterFilterStrategy.Character => string.Format(ResourceStrings.Exclude__0_, characterName),
-                    CharacterFilterStrategy.PropertyMoreThanSelf => string.Format(ResourceStrings.Exclude__battleParameterName__higher_than__characterName_, battleParameterName, characterName)
+                    CharacterFilterStrategy.PropertyMoreThanSelf => string.Format(ResourceStrings.Exclude__battleParameterName__higher_than__characterName_, battleParameterName, characterName),
+                    _ => $"{ResourceStrings.Unknown} ({(int) filter.FilterStrategy})"
                 };
                 <MudListItem Dense="true" T="CharacterFilter" Class="setting-filter-item">
                     <MudStack Row="true" Spacing="1" Class="setting-filter-row align-content-center align-center">
@@ -111,12 +112,11 @@
     [Parameter]
     public int LeagueType { get; set; }
 
-    Func<PlayerOption, PvpOption> pvpOptionSelector;
-    string name;
-    PlayerOption playerOption;
-    PvpOption pvpOption;
+    Func<PlayerOption, PvpOption> pvpOptionSelector = x => x.BattleLeague;
+    string name = string.Empty;
+    PvpOption pvpOption = new();
 
-    CharacterFilter settingFilter; // the dialog edits a copy, so closing it without confirming changes nothing
+    CharacterFilter settingFilter = new(); // the dialog edits a copy, so closing it without confirming changes nothing
     CharacterFilter? editingFilter; // the stored filter being edited; null when adding
     CharacterMB? _selectedCharacter;
     int _filterDialogVersion;
@@ -152,7 +152,7 @@
 
     protected override Task AccountChanged()
     {
-        playerOption = PlayersOptions.Value.TryGetValue(NetworkManager.PlayerId, out var opt) ? opt : new PlayerOption {PlayerId = NetworkManager.PlayerId};
+        var playerOption = PlayersOptions.Value.TryGetValue(NetworkManager.PlayerId, out var opt) ? opt : new PlayerOption {PlayerId = NetworkManager.PlayerId};
         pvpOption = Clone(pvpOptionSelector(playerOption));
         _excludeText = string.Join(",", pvpOption.ExcludePlayerIds);
         return Task.CompletedTask;

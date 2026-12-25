@@ -16,6 +16,4 @@ public static class LocalRaidEnemyInfoTable
     {
         return null;
     }
-
-    private static Dictionary<long, LocalRaidEnemyInfo> _localRaidEnemyInfoDict;
 }

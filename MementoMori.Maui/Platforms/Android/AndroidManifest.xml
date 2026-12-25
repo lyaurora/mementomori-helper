@@ -10,5 +10,6 @@
 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-	<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
+	<!-- .NET 10 compiles against API 36; MainActivity handles edge-to-edge insets and AndroidX back dispatch. -->
+	<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36" />
 </manifest>

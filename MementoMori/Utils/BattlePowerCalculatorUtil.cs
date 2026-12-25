@@ -142,7 +142,7 @@ public static class BattlePowerCalculatorUtil
         return CalcCharacterBattleParameter(userId, userCharacterDtoInfo, lockEquipmentDeckType);
     }
 
-    public static ValueTuple<BaseParameter, BattleParameter> CalcCharacterBattleParameter(long userId, UserCharacterInfo userCharacterInfo,
+    public static ValueTuple<BaseParameter, BattleParameter> CalcCharacterBattleParameter(long userId, UserCharacterInfo? userCharacterInfo,
         LockEquipmentDeckType lockEquipmentDeckType = LockEquipmentDeckType.None)
     {
         if (userCharacterInfo == null) return (new BaseParameter(), new BattleParameter());

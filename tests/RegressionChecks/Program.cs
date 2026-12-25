@@ -86,6 +86,7 @@ using MudBlazor.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json.Linq;
@@ -130,7 +131,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("multi-account AppVersion propagation, handler safety and single-pass AutoLogin", CheckMultiAccountVersionAndAutoLogin),
     ("shop multi-rule matching, free claims with empty rules and dialog rule dedup", CheckShopRulesAndDedup),
     ("guild tower breaks unwinnable loop and refreshes reinforcement level requirements", CheckGuildTowerSafety),
-    ("dungeon error propagation, PreferTreasureChest, EventBattle-only grid fetch and cleared equip guard", CheckDungeonBattleFixes),
+    ("dungeon error propagation, path choice, read-only grids and incomplete-state guards", CheckDungeonBattleFixes),
     ("local raid immutability/0-count guard and bounty 2x LimitedEvent/solo remake check", CheckLocalRaidAndBounty2x),
     ("growth history snapshot retention, post-merge snapshots, cache and AssetCache error safety", CheckGrowthHistoryAndAssetCache),
     ("core sync merges, DisableAll deregistration, BattleLog/Bounty formatting, language persistence and stuck-present dedup", CheckCoreAndUiFixes),
@@ -170,6 +171,8 @@ finally
 
 static async Task CheckUiRecovery()
 {
+    // Exercise the item-action boundary without a renderer; direct parameter setup is intentional.
+#pragma warning disable BL0005
     var dialog = new MementoMori.BlazorShared.Components.UseItemDialog { Count = 2 };
     var use = dialog.GetType().GetMethod("UseItem", BindingFlags.Instance | BindingFlags.NonPublic)!;
     dialog.UseItemFunc = _ => throw new InvalidOperationException("offline rejection");
@@ -179,6 +182,7 @@ static async Task CheckUiRecovery()
     Require((string)Field(dialog, "message").GetValue(dialog)! == "offline rejection", "Item error is not shown");
     var calls = 0;
     dialog.UseItemFunc = _ => { calls++; return Task.FromResult<IList<MementoMori.Ortega.Share.Data.Item.IUserItem>>([]); };
+#pragma warning restore BL0005
     foreach (var invalidCount in new long[] { 0, 3 })
     {
         Field(dialog, "_useCount").SetValue(dialog, invalidCount);
@@ -225,12 +229,32 @@ static async Task CheckUiRecovery()
 
     var auth = new Writable<AuthOption>(new() { AuthUrl = "https://offline.invalid/api/", AppVersion = "5.0.0" });
     var config = new Writable<GameConfig>(new());
+    var accountManager = Construct<AccountManager>(auth, config, NullLogger<AccountManager>.Instance);
+    using var accountSettings = new MementoMori.BlazorShared.Components.Settings.AccountManagement { AccountManager = accountManager };
+    accountSettings.GetType().GetProperty("authOption", flags)!.SetValue(accountSettings, auth);
+    var showAccountSetting = accountSettings.GetType().GetMethod("ShowAccountSetting", flags)!;
+    var staleAccount = new AccountInfo { UserId = 42 };
+    auth.Value.Accounts.Add(staleAccount);
+    Field(accountSettings, "_accounts").SetValue(accountSettings, auth.Value.Accounts.ToList());
+    auth.Value.Accounts.Clear(); // The account was deleted after its settings button was rendered.
+    showAccountSetting.Invoke(accountSettings, [staleAccount.UserId]);
+    Require(((List<AccountInfo>)Field(accountSettings, "_accounts").GetValue(accountSettings)!).Count == 0
+        && !(bool)Field(accountSettings, "_settingAccountDialog").GetValue(accountSettings)!,
+        "Editing a deleted account did not refresh the stale list or opened an invalid dialog");
+    auth.Value.Accounts.Add(staleAccount);
+    showAccountSetting.Invoke(accountSettings, [staleAccount.UserId]);
+    Require((bool)Field(accountSettings, "_settingAccountDialog").GetValue(accountSettings)!
+        && (string)Field(accountSettings, "_settingAccountName").GetValue(accountSettings)! == string.Empty
+        && (string)Field(accountSettings, "_settingAccountClientKey").GetValue(accountSettings)! == string.Empty,
+        "Missing optional account fields did not open as empty settings values");
+    auth.Value.Accounts.Clear();
+
     using var network = Construct<MementoNetworkManager>(auth, config, NullLogger<MementoNetworkManager>.Instance);
     Field(network, "_apiHost").SetValue(network, new Uri("https://offline.invalid/api/"));
     using var funcs = Construct<MementoMoriFuncs>(auth, config, NullLogger<MementoMoriFuncs>.Instance);
     funcs.NetworkManager = network;
     using var gacha = new MementoMori.BlazorShared.Pages.Gacha();
-    Field(gacha, "ViewModel").SetValue(gacha, funcs);
+    Field(gacha, "Funcs").SetValue(gacha, funcs);
     var show = gacha.GetType().GetMethod("ShowDetail", flags)!;
     var gachaCase = new MementoMori.Ortega.Share.Data.Gacha.GachaCaseInfo
         { GachaButtonInfoList = [new() { GachaButtonId = 1 }] };
@@ -476,7 +500,7 @@ static Task CheckDeviceId()
     // the add-account dialog fetches the client key before the account is saved
     var signedIn = Uuid(3);
     manager.AddAccountInfo(3, "key", "added", false);
-    Require(manager.GetAccountInfo(3).OrtegaUuid == signedIn, "An added account loses the device id it signed in with");
+    Require(manager.GetAccountInfo(3) is { } addedAccount && addedAccount.OrtegaUuid == signedIn, "An added account loses the device id it signed in with");
     auth.Value.Accounts.Add(new AccountInfo { UserId = 4 });
     auth.RejectUpdates = true;
     Require(!string.IsNullOrEmpty(Uuid(4)), "An unwritable config blocks the account");
@@ -1670,7 +1694,7 @@ static async Task CheckMultiAccountVersionAndAutoLogin()
         Require(net2.MoriHttpClientHandler.AppVersion == "5.2.0" && seenLoginVersion == "5.2.0",
             "Shared AppVersion did not propagate to second account");
 
-        // Verify AutoLogin only calls /auth/login ONCE (not twice back-to-back)
+        // Listing characters must wait for an in-progress login and reuse its result.
         Masters.TimeServerTable.Load(MessagePackSerializer.ConvertFromJson("""[{"Id":1,"DifferenceDateTimeFromUtc":"09:00:00"}]"""));
         Masters.OpenContentTable.Load(MessagePackSerializer.ConvertFromJson("""[]"""));
         var manager = Construct<AccountManager>(auth, config, NullLogger<AccountManager>.Instance);
@@ -1680,29 +1704,48 @@ static async Task CheckMultiAccountVersionAndAutoLogin()
         {
             var register = Construct<TimeZoneAwareJobRegister>(manager, config, factory, NullLogger<TimeZoneAwareJobRegister>.Instance);
             var authLoginCalls = 0;
-            var (net3, funcs) = CreateOfflineAccount(auth, config, manager: manager, register: register, handler: (req, _) =>
+            var blockOnAuthCall = 0;
+            var authStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var releaseAuth = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var failNextAuth = false;
+            var paths = new List<string>();
+            var clientKeys = new List<string?>();
+            var (net3, funcs) = CreateOfflineAccount(auth, config, manager: manager, register: register, handler: async (req, token) =>
             {
                 var p = req.RequestUri!.AbsolutePath;
+                paths.Add(p);
                 if (p.EndsWith("/auth/login"))
                 {
                     authLoginCalls++;
-                    return Task.FromResult(MsgPackReply(new LoginResponse
+                    var login = MessagePackSerializer.Deserialize<LoginRequest>(await req.Content!.ReadAsByteArrayAsync(token));
+                    clientKeys.Add(login.ClientKey);
+                    if (authLoginCalls == blockOnAuthCall)
                     {
-                        PlayerDataInfoList = [new PlayerDataInfo { WorldId = 1001, PlayerId = 999, Password = "pw", Name = "Hero", PlayerRank = 100 }]
-                    }));
+                        authStarted.TrySetResult();
+                        await releaseAuth.Task.WaitAsync(token);
+                    }
+                    if (failNextAuth)
+                    {
+                        failNextAuth = false;
+                        throw new IOException("Offline character-list failure");
+                    }
+                    return MsgPackReply(new LoginResponse
+                    {
+                        PlayerDataInfoList = [new PlayerDataInfo { WorldId = 1001, PlayerId = login.ClientKey == "replacement-key" ? 1000 : 999, Password = "pw", Name = "Hero", PlayerRank = 100 }]
+                    });
                 }
                 if (p.EndsWith("/auth/getServerHost"))
-                    return Task.FromResult(MsgPackReply(new GetServerHostResponse { ApiHost = "https://offline.invalid/api/", MagicOnionHost = "offline.invalid", MagicOnionPort = 443 }));
+                    return MsgPackReply(new GetServerHostResponse { ApiHost = "https://offline.invalid/api/", MagicOnionHost = "offline.invalid", MagicOnionPort = 443 });
                 if (p.EndsWith("/user/loginPlayer"))
-                    return Task.FromResult(MsgPackReply(new LoginPlayerResponse { AuthTokenOfMagicOnion = "tok" }));
+                    return MsgPackReply(new LoginPlayerResponse { AuthTokenOfMagicOnion = "tok" });
                 if (p.EndsWith("/user/getUserData"))
-                    return Task.FromResult(MsgPackReply(new GetUserDataResponse { UserSyncData = new UserSyncData { UserStatusDtoInfo = new() { PlayerId = 999, Name = "Hero", Rank = 100 } } }));
+                    return MsgPackReply(new GetUserDataResponse { UserSyncData = new UserSyncData { UserStatusDtoInfo = new() { PlayerId = 999, Name = "Hero", Rank = 100 } } });
                 if (p.EndsWith("/user/getMypage"))
-                    return Task.FromResult(MsgPackReply(new GetMypageResponse { MypageInfo = new() { MypageIconInfos = [] } }));
+                    return MsgPackReply(new GetMypageResponse { MypageInfo = new() { MypageIconInfos = [] } });
                 if (p.EndsWith("/guildInfo/getGuildId"))
-                    return Task.FromResult(MsgPackReply(new GetGuildIdResponse { GuildId = 0 }));
+                    return MsgPackReply(new GetGuildIdResponse { GuildId = 0 });
                 if (p.EndsWith("/mission/getMissionInfo"))
-                    return Task.FromResult(MsgPackReply(new GetMissionInfoResponse { MissionInfoDict = new() }));
+                    return MsgPackReply(new GetMissionInfoResponse { MissionInfoDict = new() });
                 throw new InvalidOperationException($"Unexpected AutoLogin path: {p}");
             });
             using var _n3 = net3;
@@ -1710,8 +1753,125 @@ static async Task CheckMultiAccountVersionAndAutoLogin()
             funcs.UserId = 10;
             var accounts = (ConcurrentDictionary<long, Account>)Field(manager, "_accounts").GetValue(manager)!;
             accounts[10] = new Account { AccountInfo = auth.Value.Accounts[0], NetworkManager = net3, Funcs = funcs };
-            await funcs.AutoLogin(manual: true);
-            Require(funcs.LoginOk && authLoginCalls == 1, $"AutoLogin called auth/login {authLoginCalls} times instead of 1");
+            var timeout = TimeSpan.FromSeconds(3);
+            var pending = new List<Task>();
+            void BlockNextAuth()
+            {
+                blockOnAuthCall = authLoginCalls + 1;
+                authStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                releaseAuth = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+
+            try
+            {
+                foreach (var selectWorld in new[] { false, true })
+                {
+                    paths.Clear();
+                    var before = authLoginCalls;
+                    BlockNextAuth();
+                    var login = selectWorld
+                        ? funcs.Login(new PlayerDataInfo { WorldId = 1001, PlayerId = 999, Name = "Hero", PlayerRank = 100 })
+                        : funcs.AutoLogin(manual: true);
+                    pending.Add(login);
+                    await authStarted.Task.WaitAsync(timeout);
+                    var listing = funcs.GetPlayerDataInfo();
+                    pending.Add(listing);
+                    Require(!listing.IsCompleted, "Character listing did not wait for the account login");
+                    releaseAuth.TrySetResult();
+                    await Task.WhenAll(login, listing).WaitAsync(timeout);
+                    Require(funcs.LoginOk && (await listing) is [{ PlayerId: 999 }], "Concurrent character listing broke the account login or returned another player");
+                    Require(authLoginCalls == before + 1 && paths.SequenceEqual([
+                        "/api/auth/login", "/api/auth/getServerHost", "/api/user/loginPlayer", "/api/user/getUserData",
+                        "/api/user/getMypage", "/api/guildInfo/getGuildId", "/api/mission/getMissionInfo"]),
+                        $"Character listing inserted another auth/login during {(selectWorld ? "world selection" : "automatic login")}: {string.Join(", ", paths)}");
+                }
+
+                // A cache hit should remain immediate even while the account is running another action.
+                var chat = funcs.Chat; // Seed the existing chat state without attaching a viewer or opening a connection.
+                Field(chat, "_connected").SetValue(chat, true);
+                Field(chat, "_playerId").SetValue(chat, 999L);
+                var releaseWork = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var work = funcs.ExecuteQuickAction(async (_, token) => await releaseWork.Task.WaitAsync(token));
+                pending.Add(work);
+                try
+                {
+                    var before = authLoginCalls;
+                    var cached = funcs.GetPlayerDataInfo();
+                    pending.Add(cached);
+                    Require(funcs.IsQuickActionExecuting && cached.IsCompletedSuccessfully
+                        && (await cached) is [{ PlayerId: 999 }] && authLoginCalls == before
+                        && funcs.LoginOk && chat.Read(ChatType.World) is { Connected: true, PlayerId: 999 },
+                        "Reading cached characters waited for an action, repeated auth/login or changed the live session");
+                }
+                finally { releaseWork.TrySetResult(); await work.WaitAsync(timeout); }
+
+                // A real auth/login invalidates the world session before its response, even if no world is selected.
+                BlockNextAuth();
+                var refreshed = funcs.GetPlayerDataInfo(forceRefresh: true);
+                pending.Add(refreshed);
+                await authStarted.Task.WaitAsync(timeout);
+                Require(!funcs.LoginOk && chat.Read(ChatType.World) is { Connected: false, PlayerId: 0 },
+                    "Character refresh retained the old world login or chat while authentication was pending");
+                releaseAuth.TrySetResult();
+                var refreshedPlayers = await refreshed.WaitAsync(timeout);
+                Require(refreshedPlayers is [{ PlayerId: 999 }] && !funcs.LoginOk,
+                    "Listing characters restored the world login without selecting a world");
+                var relogin = funcs.Login(refreshedPlayers.Single());
+                pending.Add(relogin);
+                await relogin.WaitAsync(timeout);
+                Require(funcs.LoginOk, "Selecting a world after character refresh did not restore login");
+
+                failNextAuth = true;
+                var failed = funcs.GetPlayerDataInfo(forceRefresh: true);
+                pending.Add(failed);
+                await Throws<IOException>(() => failed.WaitAsync(timeout));
+                Require(!funcs.IsQuickActionExecuting && !funcs.LoginOk,
+                    "A failed character-list request kept the account busy or retained the old world session");
+                var loginAfterFailure = funcs.Login(refreshedPlayers.Single());
+                pending.Add(loginAfterFailure);
+                await loginAfterFailure.WaitAsync(timeout);
+                Require(funcs.LoginOk, "Login did not recover after a failed character refresh");
+
+                BlockNextAuth();
+                var cancelled = funcs.GetPlayerDataInfo(forceRefresh: true);
+                pending.Add(cancelled);
+                await authStarted.Task.WaitAsync(timeout);
+                Require(!funcs.LoginOk, "A pending character refresh retained the old world session before cancellation");
+                funcs.CancelQuickAction();
+                await Throws<OperationCanceledException>(() => cancelled.WaitAsync(timeout));
+                Require(!funcs.IsQuickActionExecuting && !funcs.LoginOk,
+                    "A cancelled character-list request kept the account busy or restored the old world session");
+                releaseAuth.TrySetResult();
+                var recovered = funcs.GetPlayerDataInfo(forceRefresh: true);
+                pending.Add(recovered);
+                Require((await recovered.WaitAsync(timeout)) is [{ PlayerId: 999 }] && !funcs.LoginOk,
+                    "Character listing did not recover after cancellation or restored login without selecting a world");
+
+                // Editing the same AccountInfo during an in-flight request must not relabel its old-key response.
+                var beforeKeyChange = authLoginCalls;
+                BlockNextAuth();
+                var oldKeyResponse = funcs.GetPlayerDataInfo(forceRefresh: true);
+                pending.Add(oldKeyResponse);
+                await authStarted.Task.WaitAsync(timeout);
+                auth.Value.Accounts[0].ClientKey = "replacement-key";
+                releaseAuth.TrySetResult();
+                Require((await oldKeyResponse.WaitAsync(timeout)) is [{ PlayerId: 999 }] && !funcs.LoginOk,
+                    "The pending request did not use its original client key or retained the old world session");
+                funcs.LoginOk = true; // Exercise cache validation independently of session status.
+                var changedKeyResponse = funcs.GetPlayerDataInfo();
+                pending.Add(changedKeyResponse);
+                Require((await changedKeyResponse.WaitAsync(timeout)) is [{ PlayerId: 1000 }]
+                    && authLoginCalls == beforeKeyChange + 2 && clientKeys.TakeLast(2).SequenceEqual(["ck", "replacement-key"])
+                    && !funcs.LoginOk,
+                    "An old response was cached with edited credentials, or refreshing with the new key retained the world session");
+            }
+            finally
+            {
+                releaseAuth.TrySetResult();
+                funcs.CancelQuickAction();
+                try { await Task.WhenAll(pending).WaitAsync(timeout); }
+                catch (Exception) { /* Observe injected failures and release blocked requests on assertion failures. */ }
+            }
         }
         finally { await scheduler.Shutdown(); }
     }
@@ -2022,12 +2182,80 @@ static async Task CheckDungeonBattleFixes()
     cfg.Value.DungeonBattle.PreferTreasureChest = false;
     await funcs2.AutoDungeonBattle();
     Require(selectedGridGuids.LastOrDefault() == "battle", "PreferTreasureChest=false did not pick BattleNormal grid");
+
+    // 3. Incomplete state must fail before battle, recovery-item use or reward claims.
+    var guardConfig = new Writable<GameConfig>(new()
+    {
+        DungeonBattle = new GameConfig.DungeonBattleConfig { MaxUseRecoveryItem = 1 }
+    });
+    var guardAuth = new Writable<AuthOption>(new() { AuthUrl = "https://offline.invalid/api/", AppVersion = "5.2.0" });
+    var guardManager = Construct<AccountManager>(guardAuth, guardConfig, NullLogger<AccountManager>.Instance);
+    var guardAccounts = (ConcurrentDictionary<long, Account>)Field(guardManager, "_accounts").GetValue(guardManager)!;
+    var servicesField = typeof(MementoMori.Common.Services).GetField("_serviceProvider", BindingFlags.Static | BindingFlags.NonPublic)!;
+    var previousServices = servicesField.GetValue(null);
+    using var scoringServices = new ServiceCollection().AddSingleton(guardManager).BuildServiceProvider();
+    MementoMori.Common.Services.Setup(scoringServices);
+    try
+    {
+        foreach (var (state, currentHp) in new[]
+                 { (DungeonBattleGridState.Selected, 1000), (DungeonBattleGridState.Selected, 0), (DungeonBattleGridState.Reward, 0) })
+        {
+            var requestedPaths = new List<string>();
+            var incompleteInfo = new GetDungeonBattleInfoResponse
+            {
+                CurrentTermId = 1,
+                CurrentDungeonBattleLayer = new DungeonBattleLayer
+                {
+                    LayerCount = 1,
+                    DungeonGrids = [new() { DungeonGridGuid = "battle", DungeonGridId = 3, X = 0, Y = 0 }]
+                },
+                GridBattlePowerDict = new(),
+                UserDungeonBattleCharacterDtoInfos = [new() { Guid = "c1", CurrentHpPerMill = currentHp }],
+                RewardRelicIds = null,
+                UserDungeonDtoInfo = new UserDungeonBattleDtoInfo
+                {
+                    CurrentGridGuid = "battle", CurrentGridState = state, DoneRewardClearLayers = [], RelicIds = []
+                }
+            };
+            var (guardNetwork, guardFuncs) = CreateOfflineAccount(guardAuth, guardConfig, manager: guardManager, handler: (req, _) =>
+            {
+                var path = req.RequestUri!.AbsolutePath;
+                requestedPaths.Add(path);
+                if (path.EndsWith("/badge/getCompetitionInfo"))
+                    return Task.FromResult(MsgPackReply(new GetCompetitionInfoResponse()));
+                if (path.EndsWith("/dungeonBattle/getDungeonBattleInfo"))
+                    return Task.FromResult(MsgPackReply(incompleteInfo));
+                throw new InvalidDataException($"Incomplete dungeon state reached an unexpected request: {path}");
+            });
+            using var guardNetworkLifetime = guardNetwork;
+            using var guardFuncsLifetime = guardFuncs;
+            guardFuncs.LoginOk = true;
+            guardFuncs.UserSyncData.UserDeckDtoInfos = [];
+            guardFuncs.UserSyncData.UserCharacterDtoInfos = [];
+            guardAccounts[guardFuncs.UserId] = new Account { NetworkManager = guardNetwork, Funcs = guardFuncs };
+            Exception? failure = null;
+            try { await guardFuncs.AutoDungeonBattle(_ => { }, CancellationToken.None); }
+            catch (Exception e) { failure = e; }
+            Require(state == DungeonBattleGridState.Selected ? failure is InvalidOperationException : failure is InvalidDataException,
+                $"Incomplete dungeon state ({state}, HP={currentHp}) did not produce a recoverable data error: {failure}");
+            Require(requestedPaths.Count == 2
+                && requestedPaths.Count(p => p.EndsWith("/badge/getCompetitionInfo")) == 1
+                && requestedPaths.Count(p => p.EndsWith("/dungeonBattle/getDungeonBattleInfo")) == 1,
+                $"Incomplete dungeon state ({state}, HP={currentHp}) issued an action or kept retrying: {string.Join(", ", requestedPaths)}");
+        }
+    }
+    finally
+    {
+        servicesField.SetValue(null, previousServices);
+    }
 }
 
 static async Task CheckLocalRaidAndBounty2x()
 {
     // 1. LocalRaid: default RewardItems does NOT mutate GameConfig, and 0 remaining challenges exits BEFORE MagicOnion
+#pragma warning disable CS0618 // Deliberately seed the legacy shared setting to check migration does not mutate it.
     var config = new Writable<GameConfig>(new() { AutoRequestDelay = 0, LocalRaid = new GameConfig.LocalRaidConfig { RewardItems = [] } });
+#pragma warning restore CS0618
     var players = new Writable<PlayersOption>(new() { [999] = new PlayerOption { PlayerId = 999 } });
     var raidInfoCalls = 0;
     var (network, funcs) = CreateOfflineAccount(config: config, players: players, handler: (req, _) =>
@@ -2047,7 +2275,9 @@ static async Task CheckLocalRaidAndBounty2x()
     using var _f = funcs;
     await funcs.AutoLocalRaid();
     Require(raidInfoCalls == 1, $"AutoLocalRaid did not pre-check getLocalRaidInfo before MagicOnion (calls={raidInfoCalls})");
+#pragma warning disable CS0618 // Inspect the legacy setting after the per-account fallback has run.
     Require(config.Value.LocalRaid.RewardItems.Count == 0, "AutoLocalRaid mutated shared GameConfig.LocalRaid.RewardItems");
+#pragma warning restore CS0618
 
     // 2. BountyQuest 2x via LimitedEventMB (LimitedEventType.BountyQuestRewardBonus = 5)
     Masters.BountyQuestEventTable.Load(MessagePackSerializer.ConvertFromJson("""[]"""));
@@ -3405,6 +3635,76 @@ static async Task CheckStartupAndAccountEmptyState()
         });
     }
 
+    // Cold start selects zh-CN before downloaded masters exist, initially using the zh-TW fallback.
+    var coldStartDirectory = Directory.CreateTempSubdirectory("mementomori-language-check-");
+    var coldStartOriginalDirectory = Directory.GetCurrentDirectory();
+    var coldStartCulture = CultureInfo.CurrentCulture;
+    var coldStartUiCulture = CultureInfo.CurrentUICulture;
+    var coldStartDefaultCulture = CultureInfo.DefaultThreadCurrentCulture;
+    var coldStartDefaultUiCulture = CultureInfo.DefaultThreadCurrentUICulture;
+    var textTable = Masters.TextResourceTable;
+    var textCacheField = Field(textTable, "_cached");
+    var textLanguageField = Field(textTable, "_languageType");
+    var previousTextCache = textCacheField.GetValue(textTable);
+    var previousTextLanguage = textLanguageField.GetValue(textTable);
+    try
+    {
+        Directory.SetCurrentDirectory(coldStartDirectory.FullName);
+        textTable.SetLanguageType(LanguageType.zhTW);
+        textTable.Load(MessagePackSerializer.ConvertFromJson("[]"));
+        var startupLogger = new RecordingLogger<AccountManager>();
+        var startupConfig = new Writable<GameConfig>(new() { Language = "zh-CN" });
+        var startupManager = Construct<AccountManager>(new Writable<AuthOption>(new()), startupConfig, startupLogger);
+        var startupCulture = startupManager.ResolveStartupCulture();
+        startupManager.CurrentCulture = startupCulture;
+        Require(startupManager.CurrentCulture.Name == "zh-CN" && textTable.LanguageType == LanguageType.zhTW
+            && !startupLogger.Entries.Any(entry => entry.Level >= LogLevel.Warning),
+            "Selecting the startup language before the Master directory exists emitted a warning or lost the language choice");
+
+        Directory.CreateDirectory("Master");
+        startupManager.CurrentCulture = startupCulture;
+        Require(!startupLogger.Entries.Any(entry => entry.Level >= LogLevel.Warning),
+            "Selecting the startup language before its text file exists emitted a warning");
+
+        const string startupTextKey = "[ColdStartLanguageCheck]";
+        File.WriteAllBytes("Master/TextResourceZhTwMB", MessagePackSerializer.ConvertFromJson(
+            """[{"StringKey":"[ColdStartLanguageCheck]","Text":"cached text"}]"""));
+        startupManager.CurrentCulture = startupCulture;
+        Require(textTable.Get(startupTextKey) == "cached text"
+            && !startupLogger.Entries.Any(entry => entry.Level >= LogLevel.Warning),
+            "The startup language did not load its text file after it became available");
+
+        File.WriteAllBytes("Master/TextResourceZhTwMB", [0xc1]);
+        startupManager.CurrentCulture = startupCulture;
+        var corruptionWarnings = startupLogger.Entries.Where(entry => entry.Level >= LogLevel.Warning).ToArray();
+        Require(corruptionWarnings is [{ Level: LogLevel.Warning, Exception: MessagePackSerializationException }]
+            && textTable.Get(startupTextKey) == "cached text",
+            "A corrupt startup text table was silently ignored or replaced the working text cache");
+
+        File.WriteAllBytes("Master/TextResourceZhTwMB", MessagePackSerializer.ConvertFromJson(
+            """[{"StringKey":"[ColdStartLanguageCheck]","Text":"repaired text"}]"""));
+        startupManager.CurrentCulture = startupCulture;
+        Require(textTable.Get(startupTextKey) == "repaired text",
+            "A repaired text table did not replace the preserved startup cache");
+        File.WriteAllBytes("Master/TextResourceZhCnMB", MessagePackSerializer.ConvertFromJson(
+            """[{"StringKey":"[ColdStartLanguageCheck]","Text":"simplified text"}]"""));
+        startupManager.CurrentCulture = startupCulture;
+        Require(textTable.LanguageType == LanguageType.zhCN && textTable.Get(startupTextKey) == "simplified text"
+            && startupLogger.Entries.Count(entry => entry.Level >= LogLevel.Warning) == 1,
+            "The downloaded Simplified Chinese table did not replace the fallback cleanly");
+    }
+    finally
+    {
+        Directory.SetCurrentDirectory(coldStartOriginalDirectory);
+        textCacheField.SetValue(textTable, previousTextCache);
+        textLanguageField.SetValue(textTable, previousTextLanguage);
+        CultureInfo.DefaultThreadCurrentCulture = coldStartDefaultCulture;
+        CultureInfo.DefaultThreadCurrentUICulture = coldStartDefaultUiCulture;
+        if (!Equals(CultureInfo.CurrentCulture, coldStartCulture)) CultureInfo.CurrentCulture = coldStartCulture;
+        if (!Equals(CultureInfo.CurrentUICulture, coldStartUiCulture)) CultureInfo.CurrentUICulture = coldStartUiCulture;
+        coldStartDirectory.Delete(true);
+    }
+
     // 4. Language normalization, Accept-Language auto-detection, explicit override precedence and WebUI HTML request filter.
     var prevDefaultCulture = CultureInfo.DefaultThreadCurrentCulture;
     var prevDefaultUiCulture = CultureInfo.DefaultThreadCurrentUICulture;
@@ -3523,6 +3823,8 @@ static async Task CheckStartupAndAccountEmptyState()
             .AddMudServices()
             .BuildServiceProvider();
 
+        // These renderer-free checks set parameters directly to exercise each clipboard fallback.
+#pragma warning disable BL0005
         using var dialogNative = new MementoMori.BlazorShared.Components.PlayerInfoDialog { PlayerId = 123456 };
         typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog).GetProperty("JS", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(dialogNative, recordingJs);
         typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog).GetProperty("Services", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(dialogNative, mauiSp);
@@ -3554,6 +3856,7 @@ static async Task CheckStartupAndAccountEmptyState()
 
         var throwingJs = new RecordingJsRuntime((_, _) => throw new JSException("NotAllowedError"));
         using var dialogJsError = new MementoMori.BlazorShared.Components.PlayerInfoDialog { PlayerId = 999001 };
+#pragma warning restore BL0005
         var errorSnackbar = webSp.GetRequiredService<MudBlazor.ISnackbar>();
         errorSnackbar.Clear();
         typeof(MementoMori.BlazorShared.Components.PlayerInfoDialog).GetProperty("JS", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(dialogJsError, throwingJs);
@@ -3649,6 +3952,15 @@ sealed class Monitor<T>(T value) : IOptionsMonitor<T>
     public IDisposable? OnChange(Action<T, string?> listener) => null;
 }
 
+sealed class RecordingLogger<T> : ILogger<T>
+{
+    public List<(LogLevel Level, Exception? Exception, string Message)> Entries { get; } = [];
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public bool IsEnabled(LogLevel logLevel) => true;
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        => Entries.Add((logLevel, exception, formatter(state, exception)));
+}
+
 sealed class Writable<T>(T value) : IWritableOptions<T> where T : class, new()
 {
     public T Value => value;
@@ -3667,7 +3979,7 @@ sealed class AccountProbe : AccountComponent
     public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource Switched { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    public long BoundUserId => AccountInfo.UserId;
+    public long BoundUserId => AccountInfo?.UserId ?? throw new InvalidOperationException("Account probe has no saved account");
     public int Changes { get; private set; }
     public Task Initialize() => base.OnInitializedAsync();
     public CancellationToken NewReadToken() => CreateAccountCancellation();

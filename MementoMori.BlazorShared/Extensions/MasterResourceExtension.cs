@@ -15,7 +15,7 @@ namespace MementoMori.BlazorShared.Extensions
         {
             return Masters.TextResourceTable.Get(key);
         }
-        public static string Tr(string? key, params object[] param)
+        public static string Tr(string? key, params object?[] param)
         {
             return Masters.TextResourceTable.Get(key, param);
         }
@@ -23,7 +23,7 @@ namespace MementoMori.BlazorShared.Extensions
         {
             return Masters.TextResourceTable.Get(enumValue);
         }
-        public static string Tr<T>(T enumValue, params object[] param) where T : Enum
+        public static string Tr<T>(T enumValue, params object?[] param) where T : Enum
         {
             return Masters.TextResourceTable.Get(enumValue, param);
         }

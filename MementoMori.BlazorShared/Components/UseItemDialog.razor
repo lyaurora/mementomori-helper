@@ -6,7 +6,7 @@
 
 @* MudDialog root: its focus trap takes focus, keeps Tab inside and lets Esc reach the dialog.
    overflow: visible keeps the dialog itself as the scroller, so the sticky button row still pins to its bottom. *@
-<MudDialog ContentClass="pa-0 ma-0" ContentStyle="overflow: visible">
+<MudDialog ContentClass="pa-0 ma-0 use-item-dialog-content">
     <DialogContent>
         <div class="use-item-dialog">
             <div class="use-item-summary">
@@ -55,13 +55,13 @@
 @code {
 
     [Parameter]
-    public string Name { get; set; }
+    public string Name { get; set; } = string.Empty;
 
     [Parameter]
     public long Count { get; set; }
 
     [Parameter]
-    public string ButtonText { get; set; }
+    public string ButtonText { get; set; } = string.Empty;
 
     [Parameter]
     public string? Icon { get; set; }
@@ -69,13 +69,13 @@
     [Parameter]
     public Func<long, string>? CostText { get; set; }
 
-    [Parameter]
-    public Func<long, Task<IList<IUserItem>>> UseItemFunc { get; set; }
+    [Parameter, EditorRequired]
+    public Func<long, Task<IList<IUserItem>>> UseItemFunc { get; set; } = null!;
 
     [CascadingParameter]
-    IMudDialogInstance MudDialog { get; set; }
+    IMudDialogInstance MudDialog { get; set; } = null!;
 
-    private string message;
+    private string message = string.Empty;
 
     private long _useCount = 1;
     private MudNumericField<long>? _countField;

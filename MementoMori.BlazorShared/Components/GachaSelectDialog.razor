@@ -1,7 +1,7 @@
 ﻿@inject MementoMori.WebUI.UI.AtlasManager Atlas
 @using MementoMori.Ortega.Share
 @using MementoMori.Ortega.Share.Enums
-<MudDialog Class="gacha-select-dialog" ContentStyle="padding-top: 0">
+<MudDialog Class="gacha-select-dialog" ContentClass="pt-0">
     <DialogContent>
         <div class="gacha-select-header">
             @if (MaxPerElement > 0)
@@ -73,7 +73,7 @@
 </MudDialog>
 
 @code {
-    [CascadingParameter] IMudDialogInstance MudDialog { get; set; }
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
     [Parameter] public IReadOnlyList<long> Candidates { get; set; } = [];
     [Parameter] public IReadOnlyList<long> Selected { get; set; } = [];
     [Parameter] public int Min { get; set; } = 1;

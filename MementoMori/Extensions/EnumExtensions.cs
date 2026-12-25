@@ -8,7 +8,7 @@ public static class EnumExtensions
     public static string GetDesc<TEnum>(this TEnum value) where TEnum : Enum
     {
         var fieldInfo = typeof(TEnum).GetField(value.ToString());
-        if (fieldInfo != null) return fieldInfo.GetCustomAttribute<DescriptionAttribute>()?.Description;
+        if (fieldInfo != null) return fieldInfo.GetCustomAttribute<DescriptionAttribute>()?.Description ?? "";
 
         return "";
     }

@@ -252,10 +252,15 @@
     private void ShowAccountSetting(long userId)
     {
         var account = AccountManager.GetAccountInfo(userId);
+        if (account is null)
+        {
+            _accounts = authOption.Value.Accounts.ToList();
+            return;
+        }
         _settingAccountUserId = userId;
-        _settingAccountName = account.Name;
+        _settingAccountName = account.Name ?? string.Empty;
         _settingAccountAutoLogin = account.AutoLogin;
-        _settingAccountClientKey = account.ClientKey;
+        _settingAccountClientKey = account.ClientKey ?? string.Empty;
         _showSettingClientKey = false;
         _settingValidationError = null;
         _settingAccountDialog = true;

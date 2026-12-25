@@ -54,7 +54,7 @@ public partial class MementoMoriFuncs
             {
                 LastLoginError = null;
                 AddLog(manual ? ResourceStrings.Login : ResourceStrings.AutoLoginonStartup);
-                var playerDataInfos = await GetPlayerDataInfo(forceRefresh: true);
+                var playerDataInfos = await GetPlayerDataInfoCore(forceRefresh: true);
                 var playerDataInfo = accountInfo.AutoLoginWorldId > 0
                     ? playerDataInfos.Find(d => d.WorldId == accountInfo.AutoLoginWorldId)
                     : playerDataInfos.MaxBy(d => d.LastLoginTime);
@@ -109,12 +109,12 @@ public partial class MementoMoriFuncs
         });
     }
 
-    public Task Login(PlayerDataInfo playerDataInfo = null, bool? autoLoginThisWorld = null)
+    public Task Login(PlayerDataInfo? playerDataInfo = null, bool? autoLoginThisWorld = null)
     {
         return ExecuteExclusive(_ => LoginCore(playerDataInfo, autoLoginThisWorld));
     }
 
-    private async Task LoginCore(PlayerDataInfo playerDataInfo, bool? autoLoginThisWorld, bool skipAuthLogin = false)
+    private async Task LoginCore(PlayerDataInfo? playerDataInfo, bool? autoLoginThisWorld, bool skipAuthLogin = false)
     {
         Logining = true;
         try
@@ -162,9 +162,9 @@ public partial class MementoMoriFuncs
 
     public async Task<string> GetClientKey(string password)
     {
-        string key = null;
+        string? key = null;
         await ExecuteExclusive(async _ => key = await GetClientKeyCore(password));
-        return key;
+        return key ?? throw new InvalidDataException("The account import response did not contain a client key.");
     }
 
     private async Task<string> GetClientKeyCore(string password)

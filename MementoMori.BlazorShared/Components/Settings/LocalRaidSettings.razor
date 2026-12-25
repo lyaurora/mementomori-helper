@@ -115,7 +115,10 @@
         if (_localRaidRewardItems.Count == 0)
         {
             // Copy: editing weights here must not change the list shared by every account.
+            // Retain the legacy shared defaults until this account has its own reward preferences.
+            #pragma warning disable CS0618
             _localRaidRewardItems = WritableGameConfig.Value.LocalRaid.RewardItems.Select(d => new GameConfig.WeightedItem(d.ItemType, d.ItemId, d.Weight)).ToList();
+            #pragma warning restore CS0618
             if (_localRaidRewardItems.Count == 0)
             {
                 _localRaidRewardItems.AddRange(new[]

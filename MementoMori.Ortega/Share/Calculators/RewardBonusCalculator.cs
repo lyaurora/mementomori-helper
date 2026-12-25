@@ -39,7 +39,6 @@ ICSharpCode.Decompiler.DecompilerException: Error decompiling System.Int64 Orteg
 			// 	{
 			// 	}
 			// }
-			return 1;
 		}
 
 		public static long CalculateGuildCoinBonus(long count, long currentMaxQuestId, bool isValidContractPrivilege)

@@ -122,14 +122,13 @@
 
 @code {
     private List<GachaCaseInfo> gachaCaseInfos = new();
-    private MementoMoriFuncs ViewModel;
+    private MementoMoriFuncs ViewModel => Funcs;
     string alertMessage = "";
     private Dictionary<GachaSelectListType, List<long>>? _selectListMap;
     private bool _interactive, _loading, _drawing, _selecting;
 
     protected override async Task AccountChanged()
     {
-        ViewModel = Funcs;
         gachaCaseInfos = new();
         _selectListMap = null;
         // Re-render on login/logout for the banner; the gacha list fails while logged out, so load it once a login succeeds.

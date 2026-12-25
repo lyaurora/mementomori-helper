@@ -170,13 +170,13 @@
 @code {
 
     [CascadingParameter]
-    IMudDialogInstance MudDialog { get; set; }
+    IMudDialogInstance MudDialog { get; set; } = null!;
 
-    [Parameter]
-    public GetLotteryItemListResponse LotteryItemList { get; set; }
+    [Parameter, EditorRequired]
+    public GetLotteryItemListResponse LotteryItemList { get; set; } = null!;
 
-    [Parameter]
-    public GachaCaseInfo GachaCaseInfo { get; set; }
+    [Parameter, EditorRequired]
+    public GachaCaseInfo GachaCaseInfo { get; set; } = null!;
 
     private IReadOnlyList<UserItem> AddRewardList = Array.Empty<UserItem>();
 
@@ -192,7 +192,7 @@
     private async Task GetGachaLottery()
     {
         var gachaCaseUiMb = GachaCaseUiTable.GetById(GachaCaseInfo.GachaCaseUiId);
-        AddRewardList = gachaCaseUiMb?.AddRewardItems;
+        AddRewardList = gachaCaseUiMb?.AddRewardItems ?? [];
         var gachaCaseMb = GachaCaseTable.GetById(GachaCaseInfo.GachaCaseId);
         var periodTime = string.Empty;
         if (gachaCaseMb != null

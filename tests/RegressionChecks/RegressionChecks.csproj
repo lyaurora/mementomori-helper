@@ -10,4 +10,10 @@
         <ProjectReference Include="../../MementoMori.BlazorShared/MementoMori.BlazorShared.csproj" />
         <ProjectReference Include="../../MementoMori.WebUI/MementoMori.WebUI.csproj" />
     </ItemGroup>
+    <!-- Tests have no MagicOnion initializer; the transitive generator duplicates friend-assembly marker attributes. -->
+    <Target Name="RemoveUnusedMagicOnionGenerator" BeforeTargets="CoreCompile">
+        <ItemGroup>
+            <Analyzer Remove="@(Analyzer)" Condition="'%(Analyzer.Filename)' == 'MagicOnion.Client.SourceGenerator'" />
+        </ItemGroup>
+    </Target>
 </Project>

@@ -59,7 +59,7 @@ public class WritableOptions<T> : IWritableOptions<T> where T : class, new()
         }
     }
 
-    private T _value;
+    private T? _value;
 
     public T Value
     {

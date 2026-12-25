@@ -423,6 +423,7 @@ html[data-theme="dark"] :is(.app-content, .mud-dialog) .mud-tabs:not(.mud-tabs-v
 .shop-rule-discount { display: inline-flex; flex: 0 0 auto; padding: .1rem .4rem; border-radius: .3rem; background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font-size: .75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .account-management-dialog { width: 420px; max-width: calc(100vw - 32px); }
 .app-form-dialog, .mud-dialog:has(.use-item-dialog), .mud-dialog:has(.gacha-select-grid) { width: 480px; max-width: calc(100vw - 32px); }
+.mud-dialog .mud-dialog-content.use-item-dialog-content { overflow: visible; }
 .mud-dialog:has(.gacha-detail) { width: min(640px, calc(100vw - 32px)); max-width: calc(100vw - 32px); }
 .mud-dialog.notice-detail-dialog { width: min(600px, calc(100vw - 32px)); max-width: calc(100vw - 32px); }
 .mud-dialog.mud-message-box { width: min(420px, calc(100vw - 32px)); }

@@ -7,57 +7,62 @@ namespace MementoMori.AddressableTools.Catalog
 {
     public class ContentCatalogData
     {
-        public string LocatorId { get; set; }
-        public ObjectInitializationData InstanceProviderData { get; set; }
-        public ObjectInitializationData SceneProviderData { get; set; }
-        public ObjectInitializationData[] ResourceProviderData { get; set; }
-        public string[] ProviderIds { get; set; }
-        public string[] InternalIds { get; set; }
-        public SerializedType[] ResourceTypes { get; set; }
-        public string[] InternalIdPrefixes { get; set; }
+        public string? LocatorId { get; set; }
+        public ObjectInitializationData InstanceProviderData { get; set; } = new();
+        public ObjectInitializationData SceneProviderData { get; set; } = new();
+        public ObjectInitializationData[] ResourceProviderData { get; set; } = [];
+        public string[] ProviderIds { get; set; } = [];
+        public string[] InternalIds { get; set; } = [];
+        public SerializedType[] ResourceTypes { get; set; } = [];
+        public string[] InternalIdPrefixes { get; set; } = [];
 
-        public Dictionary<object, List<ResourceLocation>> Resources { get; set; }
+        public Dictionary<object, List<ResourceLocation>> Resources { get; set; } = new();
 
         internal void Read(ContentCatalogDataJson data)
         {
             LocatorId = data.m_LocatorId;
 
             InstanceProviderData = new ObjectInitializationData();
-            InstanceProviderData.Read(data.m_InstanceProviderData);
+            InstanceProviderData.Read(data.m_InstanceProviderData ?? throw new InvalidDataException("The catalog has no instance provider."));
 
             SceneProviderData = new ObjectInitializationData();
-            SceneProviderData.Read(data.m_SceneProviderData);
+            SceneProviderData.Read(data.m_SceneProviderData ?? throw new InvalidDataException("The catalog has no scene provider."));
 
-            ResourceProviderData = new ObjectInitializationData[data.m_ResourceProviderData.Length];
+            var resourceProviderData = data.m_ResourceProviderData ?? throw new InvalidDataException("The catalog has no resource providers.");
+            ResourceProviderData = new ObjectInitializationData[resourceProviderData.Length];
             for (var i = 0; i < ResourceProviderData.Length; i++)
             {
                 ResourceProviderData[i] = new ObjectInitializationData();
-                ResourceProviderData[i].Read(data.m_ResourceProviderData[i]);
+                ResourceProviderData[i].Read(resourceProviderData[i]);
             }
 
-            ProviderIds = new string[data.m_ProviderIds.Length];
+            var providerIds = data.m_ProviderIds ?? throw new InvalidDataException("The catalog has no provider IDs.");
+            ProviderIds = new string[providerIds.Length];
             for (var i = 0; i < ProviderIds.Length; i++)
             {
-                ProviderIds[i] = data.m_ProviderIds[i];
+                ProviderIds[i] = providerIds[i];
             }
 
-            InternalIds = new string[data.m_InternalIds.Length];
+            var internalIds = data.m_InternalIds ?? throw new InvalidDataException("The catalog has no internal IDs.");
+            InternalIds = new string[internalIds.Length];
             for (var i = 0; i < InternalIds.Length; i++)
             {
-                InternalIds[i] = data.m_InternalIds[i];
+                InternalIds[i] = internalIds[i];
             }
 
-            ResourceTypes = new SerializedType[data.m_resourceTypes.Length];
+            var resourceTypes = data.m_resourceTypes ?? throw new InvalidDataException("The catalog has no resource types.");
+            ResourceTypes = new SerializedType[resourceTypes.Length];
             for (var i = 0; i < ResourceTypes.Length; i++)
             {
                 ResourceTypes[i] = new SerializedType();
-                ResourceTypes[i].Read(data.m_resourceTypes[i]);
+                ResourceTypes[i].Read(resourceTypes[i]);
             }
 
-            InternalIdPrefixes = new string[data.m_InternalIdPrefixes.Length];
+            var internalIdPrefixes = data.m_InternalIdPrefixes ?? throw new InvalidDataException("The catalog has no internal ID prefixes.");
+            InternalIdPrefixes = new string[internalIdPrefixes.Length];
             for (var i = 0; i < InternalIdPrefixes.Length; i++)
             {
-                InternalIdPrefixes[i] = data.m_InternalIdPrefixes[i];
+                InternalIdPrefixes[i] = internalIdPrefixes[i];
             }
 
             ReadResources(data);
@@ -67,7 +72,8 @@ namespace MementoMori.AddressableTools.Catalog
         {
             List<Bucket> buckets;
 
-            var bucketStream = new MemoryStream(Convert.FromBase64String(data.m_BucketDataString));
+            var bucketStream = new MemoryStream(Convert.FromBase64String(data.m_BucketDataString
+                ?? throw new InvalidDataException("The catalog has no bucket data.")));
             using (var bucketReader = new BinaryReader(bucketStream))
             {
                 var bucketCount = bucketReader.ReadInt32();
@@ -90,7 +96,8 @@ namespace MementoMori.AddressableTools.Catalog
 
             List<object> keys;
 
-            var keyDataStream = new MemoryStream(Convert.FromBase64String(data.m_KeyDataString));
+            var keyDataStream = new MemoryStream(Convert.FromBase64String(data.m_KeyDataString
+                ?? throw new InvalidDataException("The catalog has no key data.")));
             using (var keyReader = new BinaryReader(keyDataStream))
             {
                 var keyCount = keyReader.ReadInt32();
@@ -99,14 +106,17 @@ namespace MementoMori.AddressableTools.Catalog
                 for (var i = 0; i < keyCount; i++)
                 {
                     keyDataStream.Position = buckets[i].offset;
-                    keys.Add(SerializedObjectDecoder.Decode(keyReader));
+                    keys.Add(SerializedObjectDecoder.Decode(keyReader)
+                        ?? throw new InvalidDataException("The catalog contains an unsupported or null resource key."));
                 }
             }
 
             List<ResourceLocation> locations;
 
-            var entryDataStream = new MemoryStream(Convert.FromBase64String(data.m_EntryDataString));
-            var extraDataStream = new MemoryStream(Convert.FromBase64String(data.m_ExtraDataString));
+            var entryDataStream = new MemoryStream(Convert.FromBase64String(data.m_EntryDataString
+                ?? throw new InvalidDataException("The catalog has no entry data.")));
+            var extraDataStream = new MemoryStream(Convert.FromBase64String(data.m_ExtraDataString
+                ?? throw new InvalidDataException("The catalog has no extra data.")));
             using (var entryReader = new BinaryReader(entryDataStream))
             using (var extraReader = new BinaryReader(extraDataStream))
             {
@@ -127,13 +137,13 @@ namespace MementoMori.AddressableTools.Catalog
 
                     var providerId = ProviderIds[providerIndex];
 
-                    object dependencyKey = null;
+                    object? dependencyKey = null;
                     if (dependencyKeyIndex >= 0)
                     {
                         dependencyKey = keys[dependencyKeyIndex];
                     }
 
-                    object objData = null;
+                    object? objData = null;
                     if (dataIndex >= 0)
                     {
                         extraDataStream.Position = dataIndex;

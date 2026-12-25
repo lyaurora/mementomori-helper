@@ -43,7 +43,8 @@
                     .Where(d => d.ItemType == ItemType.Equipment && d.ItemCount > 0)
                     .Select(d => d.ToEquipmentInfo())
                     .Union(equips1)
-                    .Where(d => d.EquipmentMb != null && MatchesSearch(d.Name));
+                    .OfType<UserItemExtensions.EquipmentInfo>()
+                    .Where(d => MatchesSearch(d.Name));
             }
             <MudTable Class="items-table items-equipment-table" Dense="true" HorizontalScrollbar="true" Virtualize="true" Striped="true"
                       Items="@equips">
@@ -201,7 +202,8 @@
                 var spheres = (ViewModel.UserSyncData?.UserItemDtoInfo ?? [])
                     .Where(d => types.Contains(d.ItemType) && d.ItemCount > 0)
                     .Select(d => d.ToSphereInfo())
-                    .Where(d => d.SphereMB != null && (MatchesSearch(d.Name) || MatchesSearch(GetSphereEffectText(d.SphereMB))))
+                    .OfType<UserItemExtensions.SphereInfo>()
+                    .Where(d => MatchesSearch(d.Name) || MatchesSearch(GetSphereEffectText(d.SphereMB)))
                     .OrderByDescending(d => d.SphereMB.RarityFlags)
                     .ThenByDescending(d => d.SphereMB.Lv);
             }
@@ -271,13 +273,12 @@
 
 @code {
 
-    private MementoMoriFuncs ViewModel;
+    private MementoMoriFuncs ViewModel => Funcs;
     private string _searchText = string.Empty;
     private bool _usableOnly;
 
     protected override async Task AccountChanged()
     {
-        ViewModel = Funcs;
         // Re-render on login/logout and inventory sync so manual item usage updates the tables without a page refresh.
         TrackAccountSubscription(Funcs.WhenAnyValue(f => f.LoginOk, f => f.Logining).Skip(1).Subscribe(_ => InvokeAsync(StateHasChanged)));
         TrackAccountSubscription(Funcs.Changed.Where(c => c.PropertyName == nameof(Funcs.UserSyncData)).Sample(TimeSpan.FromMilliseconds(250)).Subscribe(_ => InvokeAsync(StateHasChanged)));

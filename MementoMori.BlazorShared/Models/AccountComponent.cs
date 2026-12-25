@@ -12,18 +12,18 @@ public class AccountComponent : ComponentBase, IDisposable
 {
     private readonly CompositeDisposable _accountSubscriptions = new();
     private IDisposable? _accountManagerSubscription;
-    protected AccountInfo AccountInfo = null!;
+    protected AccountInfo? AccountInfo;
     protected MementoMoriFuncs Funcs = null!;
     protected MementoNetworkManager NetworkManager = null!;
 
     [Inject]
-    public AccountManager AccountManager { get; set; }
+    public AccountManager AccountManager { get; set; } = null!;
 
     [Inject]
-    public AccountSelection AccountSelection { get; set; }
+    public AccountSelection AccountSelection { get; set; } = null!;
 
     [Inject]
-    public ILogger<AccountComponent> Logger { get; set; }
+    public ILogger<AccountComponent> Logger { get; set; } = null!;
 
     protected virtual Task AccountChanged()
     {

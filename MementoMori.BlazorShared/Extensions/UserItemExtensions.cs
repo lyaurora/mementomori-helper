@@ -12,14 +12,15 @@ public static class UserItemExtensions
     public class EquipmentInfo
     {
         public long Count { get; set; }
-        public EquipmentMB EquipmentMb { get; set; }
-        public string Name { get; set; }
-        public UserEquipmentDtoInfo Info { get; set; }
+        public required EquipmentMB EquipmentMb { get; set; }
+        public required string Name { get; set; }
+        public UserEquipmentDtoInfo? Info { get; set; }
     }
 
-    public static EquipmentInfo ToEquipmentInfo(this IUserItem userItem)
+    public static EquipmentInfo? ToEquipmentInfo(this IUserItem userItem)
     {
         var equipmentMb = Masters.EquipmentTable.GetById(userItem.ItemId);
+        if (equipmentMb == null) return null;
         return new EquipmentInfo
         {
             Count = userItem.ItemCount,
@@ -28,9 +29,10 @@ public static class UserItemExtensions
         };
     }
 
-    public static EquipmentInfo ToEquipmentInfo(this UserEquipmentDtoInfo userItem)
+    public static EquipmentInfo? ToEquipmentInfo(this UserEquipmentDtoInfo userItem)
     {
         var equipmentMb = Masters.EquipmentTable.GetById(userItem.EquipmentId);
+        if (equipmentMb == null) return null;
         return new EquipmentInfo
         {
             Count = 1,
@@ -42,12 +44,12 @@ public static class UserItemExtensions
 
     public class UserItemInfo
     {
-        public string Name { get; set; }
-        public string Description { get; set; }
+        public required string Name { get; set; }
+        public string Description { get; set; } = string.Empty;
         public long Count { get; set; }
         public ItemRarityFlags ItemRarityFlags { get; set; }
         public long MaxItemCount { get; set; }
-        public IUserItem Item { get; set; }
+        public required IUserItem Item { get; set; }
     }
 
     public static UserItemInfo ToUserItemInfo(this IUserItem userItem)
@@ -133,20 +135,21 @@ public static class UserItemExtensions
 
     public class SphereInfo
     {
-        public string Name { get; set; }
-        public string Description { get; set; }
+        public required string Name { get; set; }
+        public required string Description { get; set; }
         public long Count { get; set; }
-        public SphereMB SphereMB { get; set; }
+        public required SphereMB SphereMB { get; set; }
         public long MaxItemCount { get; set; }
     }
 
-    public static SphereInfo ToSphereInfo(this IUserItem userItem)
+    public static SphereInfo? ToSphereInfo(this IUserItem userItem)
     {
         var sphereMb = Masters.SphereTable.GetById(userItem.ItemId);
+        if (sphereMb == null) return null;
         return new SphereInfo
         {
             Name = ItemUtil.GetItemName(ItemType.Sphere, userItem.ItemId),
-            Description = Masters.TextResourceTable.Get(sphereMb?.DescriptionKey),
+            Description = Masters.TextResourceTable.Get(sphereMb.DescriptionKey),
             Count = userItem.ItemCount,
             SphereMB = sphereMb,
             MaxItemCount = 0

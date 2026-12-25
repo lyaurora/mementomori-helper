@@ -39,7 +39,7 @@ public partial class MementoMoriFuncs
                             // tickets turn into their rewards, so make room for everything waiting, at least the usual share
                             var excess = count + presentItem.Sum(d => d.Item.ItemCount) - maxItemCount;
                             var useCount = (int) Math.Min(count, Math.Max(excess, Math.Floor(maxItemCount * UseOverLimitItemRate)));
-                            if (maxItemCount <= 0 || excess <= 0 || useCount <= 0) continue;
+                            if (itemMb == null || maxItemCount <= 0 || excess <= 0 || useCount <= 0) continue;
 
                             var name = TextResourceTable.Get(itemMb.NameKey);
                             log($"{ResourceStrings.UseOverLimitItem}: {name}×{useCount}, {count}/{maxItemCount}");

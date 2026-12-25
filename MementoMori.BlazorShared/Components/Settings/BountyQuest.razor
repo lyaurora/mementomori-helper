@@ -72,7 +72,7 @@
 
     private class UserItemComparer : IEqualityComparer<UserItem>
     {
-        public bool Equals(UserItem x, UserItem y)
+        public bool Equals(UserItem? x, UserItem? y)
         {
             if (ReferenceEquals(x, y)) return true;
             if (ReferenceEquals(x, null)) return false;

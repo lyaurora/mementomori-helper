@@ -10,9 +10,9 @@ namespace MementoMori;
 
 public partial class MeMoriHttpClientHandler : DelegatingHandler
 {
-    public string OrtegaAccessToken { get; private set; }
-    [Notify] private string _ortegaMasterVersion;
-    [Notify] private string _ortegaAssetVersion;
+    public string? OrtegaAccessToken { get; private set; }
+    [Notify] private string? _ortegaMasterVersion;
+    [Notify] private string? _ortegaAssetVersion;
 
     public string AppVersion
     {

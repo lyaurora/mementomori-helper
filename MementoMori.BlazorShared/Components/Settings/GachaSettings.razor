@@ -41,11 +41,14 @@
 @code {
     SettingSaved _saved = null!;
 
+    // This whitelist remains a shared setting; the per-player GachaConfig only owns relic preferences.
+    #pragma warning disable CS0618
     IReadOnlyCollection<UserItem> GachaConfigAutoGachaConsumeUserItems
     {
         get => WritableGameConfig.Value.GachaConfig.AutoGachaConsumeUserItems;
         set => _saved.Run(() => WritableGameConfig.Update(x => x.GachaConfig.AutoGachaConsumeUserItems = value.ToList()));
     }
+    #pragma warning restore CS0618
 
     List<UserItem> _gachaConsumeItems =
     [

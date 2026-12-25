@@ -31,6 +31,7 @@ namespace MementoMori.Ortega.Share.Data.Character
             return baseParameter;
         }
 
+#nullable enable annotations
         public bool Equals(BaseParameter? other)
         {
             if (other == null)
@@ -60,6 +61,7 @@ namespace MementoMori.Ortega.Share.Data.Character
 
             return false;
         }
+#nullable restore annotations
 
         public BaseParameter Add(BaseParameter baseParameter)
         {

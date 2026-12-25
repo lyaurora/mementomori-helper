@@ -65,7 +65,7 @@ public class GameConfig
     [Obsolete("Use config in PlayerOption")]
     public GachaConfigModel GachaConfig { get; set; } = new();
 
-    public DungeonBattleRelicSortInfo[] DungeonBattleRelicSort { get; set; }
+    public DungeonBattleRelicSortInfo[]? DungeonBattleRelicSort { get; set; }
     public int AutoRequestDelay { get; set; }
     public bool RecordBattleLog { get; set; } = true;
     public string BattleLogDir { get; set; } = "BattleLogs/";
@@ -80,7 +80,10 @@ public class GameConfig
     public string BattleLogViewerUrl { get; set; } = "https://mentemori.icu/battle_log.html";
     public string Language { get; set; } = "";
 
+    // Retained for migration of single-account configurations.
+#pragma warning disable CS0612
     public LoginConfig Login { get; set; } = new();
+#pragma warning restore CS0612
     public ItemsConfig Items { get; set; } = new();
 
     public class ShopDiscountItem : IUserItem
@@ -93,16 +96,16 @@ public class GameConfig
 
     public class ShopAutoBuyItem
     {
-        public UserItem BuyItem { get; set; }
+        public UserItem? BuyItem { get; set; }
         public long ShopTabId { get; set; }
         public int MinDiscountPercent { get; set; }
-        public UserItem ConsumeItem { get; set; }
+        public UserItem? ConsumeItem { get; set; }
     }
 
     public class DungeonBattleRelicSortInfo
     {
         public long Id { get; set; }
-        public string Desc { get; set; }
+        public string? Desc { get; set; }
     }
 
     public class GachaConfigModel

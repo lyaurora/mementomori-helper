@@ -14,14 +14,7 @@
 
 @code {
 
-    [Parameter]
-    public EffectGroup EffectGroup { get; set; }
-
-    private EffectGroupMB EffectGroupMb { get; set; }
-
-    protected override void OnInitialized()
-    {
-        EffectGroupMb = Masters.EffectGroupTable.GetById(EffectGroup.EffectGroupId);
-    }
+    [Parameter, EditorRequired]
+    public EffectGroup EffectGroup { get; set; } = null!;
 
 }

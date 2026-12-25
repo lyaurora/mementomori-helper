@@ -18,8 +18,8 @@ public class MagicOnionGvgReceiver : IMagicOnionGvgReceiver, IMagicOnionErrorRec
 
     public List<CastleInfo> CastleInfos { get; private set; } = new();
     public bool IsCastleInfoUpdated { get; private set; }
-    public OnUpdateCastlePartyResponse OnUpdateCastlePartyResponse { get; }
-    public OnUpdateDeployCharacterResponse OnUpdateDeployCharacterResponse { get; private set; }
+    public OnUpdateCastlePartyResponse? OnUpdateCastlePartyResponse { get; }
+    public OnUpdateDeployCharacterResponse? OnUpdateDeployCharacterResponse { get; private set; }
     public bool IsDeployCharacterUpdated { get; set; }
 
     public ErrorCode? Error { get; private set; }

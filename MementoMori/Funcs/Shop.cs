@@ -165,7 +165,7 @@ public partial class MementoMoriFuncs
 
 public static class ShopFuncExtensions
 {
-    public static bool IsConsumeEqual(this UserItem thisItem, IUserItem thatItem)
+    public static bool IsConsumeEqual(this UserItem? thisItem, IUserItem? thatItem)
     {
         if (thisItem == null) return false;
         if (thatItem == null) return false;

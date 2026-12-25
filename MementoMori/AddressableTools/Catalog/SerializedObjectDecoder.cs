@@ -18,7 +18,7 @@ namespace MementoMori.AddressableTools.Catalog
             JsonObject
         }
 
-        internal static object Decode(BinaryReader br)
+        internal static object? Decode(BinaryReader br)
         {
             var type = (ObjectType) br.ReadByte();
 
@@ -61,6 +61,8 @@ namespace MementoMori.AddressableTools.Catalog
                 case ObjectType.Type:
                     {
                         var str = ReadString1(br);
+                        if (!OperatingSystem.IsWindows())
+                            throw new PlatformNotSupportedException("Catalog COM type identifiers can only be resolved on Windows.");
                         return Type.GetTypeFromCLSID(new Guid(str));
                     }
 

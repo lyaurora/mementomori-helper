@@ -8,7 +8,8 @@ namespace MementoMori.AddressableTools
     {
         internal static ContentCatalogDataJson CCDJsonFromString(string data)
         {
-            return JsonConvert.DeserializeObject<ContentCatalogDataJson>(data);
+            return JsonConvert.DeserializeObject<ContentCatalogDataJson>(data)
+                ?? throw new InvalidDataException("The addressables catalog is null.");
         }
 
         public static ContentCatalogData FromString(string data)

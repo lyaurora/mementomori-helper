@@ -15,9 +15,9 @@ namespace MementoMori
 
         public TimeSpan DiffFromUtc => _timeServerMb == null ? TimeSpan.Zero : TimeSpan.Parse(_timeServerMb.DifferenceDateTimeFromUtc);
 
-        private TimeServerMB _timeServerMb;
+        private TimeServerMB? _timeServerMb;
 
-        public void SetTimeServerMb(TimeServerMB timeServerMb)
+        public void SetTimeServerMb(TimeServerMB? timeServerMb)
         {
             _timeServerMb = timeServerMb;
         }

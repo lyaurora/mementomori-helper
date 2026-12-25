@@ -32,7 +32,7 @@ public static class UserSyncDataExtensions
         return userCharacterInfo;
     }
 
-    public static UserCharacterInfo GetUserCharacterInfoByUserCharacterGuid(this UserSyncData userSyncData, string userCharacterGuid)
+    public static UserCharacterInfo? GetUserCharacterInfoByUserCharacterGuid(this UserSyncData userSyncData, string userCharacterGuid)
     {
         var userCharacterDtoInfoByGuid = userSyncData.GetUserCharacterDtoInfoByGuid(userCharacterGuid);
         if (userCharacterDtoInfoByGuid == null) return null;
@@ -40,7 +40,7 @@ public static class UserSyncDataExtensions
         return userSyncData.GetUserCharacterInfoByUserCharacterDtoInfo(userCharacterDtoInfoByGuid);
     }
 
-    public static UserCharacterDtoInfo GetUserCharacterDtoInfoByGuid(this UserSyncData userSyncData, string userCharacterGuid)
+    public static UserCharacterDtoInfo? GetUserCharacterDtoInfoByGuid(this UserSyncData userSyncData, string userCharacterGuid)
     {
         return userSyncData?.UserCharacterDtoInfos?.FirstOrDefault(d => d.Guid == userCharacterGuid);
     }
@@ -93,10 +93,10 @@ public static class UserSyncDataExtensions
         return syncData.UserCharacterCollectionDtoInfos;
     }
 
-    public static Dictionary<EquipmentSlotType, UserEquipmentDtoInfo> GetUserEquipmentDtoInfoSlotTypeDictionaryByCharacterGuid(this UserSyncData userSyncData, string characterGuid)
+    public static Dictionary<EquipmentSlotType, UserEquipmentDtoInfo?> GetUserEquipmentDtoInfoSlotTypeDictionaryByCharacterGuid(this UserSyncData userSyncData, string characterGuid)
     {
         var equipmentSlotTypes = EnumUtil.GetValueList<EquipmentSlotType>();
-        var userEquipmentDtoInfos = new Dictionary<EquipmentSlotType, UserEquipmentDtoInfo>();
+        var userEquipmentDtoInfos = new Dictionary<EquipmentSlotType, UserEquipmentDtoInfo?>();
         foreach (var equipmentSlotType in equipmentSlotTypes)
         {
             userEquipmentDtoInfos[equipmentSlotType] = null;

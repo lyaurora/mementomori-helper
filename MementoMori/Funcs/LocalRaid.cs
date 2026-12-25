@@ -18,7 +18,10 @@ public partial class MementoMoriFuncs
         {
             var localRaid = PlayerOption.LocalRaid;
             var rewardItems = localRaid.RewardItems;
+            // Keep the legacy reward-order fallback for accounts without a per-player list.
+#pragma warning disable CS0618
             if (rewardItems.Count == 0) rewardItems = GameConfig.LocalRaid.RewardItems;
+#pragma warning restore CS0618
             if (rewardItems.Count == 0)
             {
                 rewardItems =
