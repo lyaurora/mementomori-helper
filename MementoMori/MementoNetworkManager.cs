@@ -95,7 +95,12 @@ public partial class MementoNetworkManager : IDisposable
         _apiAuth = new Uri(string.IsNullOrEmpty(_authOption.Value.AuthUrl) ? "https://prd1-auth.mememori-boi.com/api/" : _authOption.Value.AuthUrl);
 
         MoriHttpClientHandler = new MeMoriHttpClientHandler { AppVersion = _sharedAppVersion ?? _authOption.Value.AppVersion ?? "" };
-        _httpClient = new HttpClient(MoriHttpClientHandler);
+        _httpClient = new HttpClient(MoriHttpClientHandler)
+        {
+            // Prefer HTTP/2 (upstream #138: some ELB/WAF rules reject the default HTTP/1.1 Schannel ClientHello shape).
+            DefaultRequestVersion = System.Net.HttpVersion.Version20,
+            DefaultVersionPolicy = System.Net.Http.HttpVersionPolicy.RequestVersionOrLower
+        };
         if (!Debugger.IsAttached) _httpClient.Timeout = TimeSpan.FromSeconds(10);
         _unityHttpClient = new HttpClient();
         if (!Debugger.IsAttached) _unityHttpClient.Timeout = TimeSpan.FromSeconds(30);
@@ -291,7 +296,7 @@ public partial class MementoNetworkManager : IDisposable
 
     public async Task DownloadAssets(string gameOs, string assetsPath, string assetsTmpPath, CancellationToken cancellationToken)
     {
-        var assetCatalogUriFormat = AssetCatalogFixedUriFormat ?? throw new InvalidOperationException("Initialize the network manager before downloading assets.");
+        var assetCatalogUriFormat = AssetCatalogFixedUriFormat ?? AssetCatalogUriFormat ?? throw new InvalidOperationException("Initialize the network manager before downloading assets.");
         _logger.LogInformation("Downloading asset catalog...");
         var name = $"{gameOs}/{MoriHttpClientHandler.OrtegaAssetVersion}.json";
         var assetCatalogUrl = string.Format(assetCatalogUriFormat, name);
