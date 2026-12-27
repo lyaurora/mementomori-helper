@@ -187,7 +187,8 @@ public partial class MementoMoriFuncs
             if (now - _lastGrowthSnapshot >= TimeSpan.FromHours(1) && current.UserStatusDtoInfo != null)
             {
                 _lastGrowthSnapshot = now;
-                var collectionInfo = (current.UserCharacterCollectionDtoInfos ?? []).CalcCharacterCollectionParameterInfo();
+                var emberRewardIds = current.EmberCollectionSyncData?.ReceivedRewardIdList;
+                var characterParameterInfo = (current.UserCharacterCollectionDtoInfos ?? []).CalcCharacterParameterInfo(emberRewardIds);
                 var values = new Dictionary<string, long>
                 {
                     ["Rank"] = current.UserStatusDtoInfo.Rank,
@@ -195,7 +196,7 @@ public partial class MementoMoriFuncs
                     ["LevelLink"] = current.UserLevelLinkDtoInfo?.PartyLevel ?? 0,
                     // ponytail: battle power = sum of the top 5 characters, not the in-game deck power.
                     ["BattlePower"] = (current.UserCharacterDtoInfos ?? new())
-                        .Select(c => { try { return BattlePowerCalculatorUtil.GetUserCharacterBattlePower(current, c, collectionInfo); } catch { return 0; } })
+                        .Select(c => { try { return BattlePowerCalculatorUtil.GetUserCharacterBattlePower(current, c, characterParameterInfo); } catch { return 0; } })
                         .OrderByDescending(x => x).Take(5).Sum()
                 };
                 foreach (var t in current.UserTowerBattleDtoInfos ?? new()) values[$"Tower{t.TowerType}"] = t.MaxTowerBattleId;
