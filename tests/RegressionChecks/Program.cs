@@ -151,7 +151,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("zero-account AccountManagement empty state, PlatformThemeSync UI ready and startup localization", CheckStartupAndAccountEmptyState),
     ("battle power includes exact link sublevels, rank bonuses, ember rewards and equipment", CheckBattleParameters),
     ("deck power respects deck numbers, unique slots, element bonuses and locked equipment", CheckDeckPower),
-    ("arena filters honor locked equipment and dungeon formation fills unique live slots", CheckCombatTeams),
+    ("arena filters use each offensive team and its locked equipment, and dungeon formation fills unique live slots", CheckCombatTeams),
     ("character and equipment views format percentages and tolerate incomplete masters", CheckBattleViews)
 };
 var runDir = Directory.CreateTempSubdirectory("mementomori-checks-");
@@ -3799,16 +3799,14 @@ static async Task CheckCombatTeams()
     var auth = new Writable<AuthOption>(new() { AuthUrl = "https://offline.invalid/api/" });
     var config = new Writable<GameConfig>(new());
     var manager = Construct<AccountManager>(auth, config, NullLogger<AccountManager>.Instance);
+    var filter = new PvpOption
+    {
+        SelectStrategy = TargetSelectStrategy.LowestBattlePower,
+        CharacterFilters = [new() { CharacterId = 1, FilterStrategy = CharacterFilterStrategy.PropertyMoreThanSelf }]
+    };
     var players = new Writable<PlayersOption>(new()
     {
-        [1] = new PlayerOption
-        {
-            BattleLeague = new PvpOption
-            {
-                SelectStrategy = TargetSelectStrategy.LowestBattlePower,
-                CharacterFilters = [new() { CharacterId = 1, FilterStrategy = CharacterFilterStrategy.PropertyMoreThanSelf }]
-            }
-        }
+        [1] = new PlayerOption { BattleLeague = filter, LegendLeague = filter }
     });
     var opponents = new List<long>();
     var party = new List<string>();
@@ -3824,11 +3822,27 @@ static async Task CheckCombatTeams()
                     new() { PlayerInfo = new() { PlayerId = 3 }, DefenseBattlePower = 400, UserCharacterInfoList = [] }
                 ]
             });
+        if (path.EndsWith("/battle/getLegendLeagueInfo"))
+            return MsgPackReply(new GetLegendLeagueInfoResponse
+            {
+                IsInTimeCanChallenge = true,
+                MatchingRivalList =
+                [
+                    new() { PlayerInfo = new() { PlayerId = 2 }, DefenseBattlePower = 200, UserCharacterDtoInfoList = [new() { Guid = "opponent", CharacterId = 1 }] },
+                    new() { PlayerInfo = new() { PlayerId = 3 }, DefenseBattlePower = 400, UserCharacterDtoInfoList = [] }
+                ]
+            });
         if (path.EndsWith("/character/getDetailsInfo"))
             return MsgPackReply(new CharacterApi.GetDetailsInfoResponse { CharacterDetailInfos = [new() { BattleParameter = new() { AttackPower = 200 } }] });
         if (path.EndsWith("/battle/pvpStart"))
         {
             var body = MessagePackSerializer.Deserialize<PvpStartRequest>(await req.Content!.ReadAsByteArrayAsync(token));
+            opponents.Add(body.RivalPlayerId);
+            return MsgPackReply(new ApiErrorResponse { ErrorCode = ErrorCode.BattlePvpOverLegendLeagueChallengeMaxCount }, "1");
+        }
+        if (path.EndsWith("/battle/legendLeagueStart"))
+        {
+            var body = MessagePackSerializer.Deserialize<LegendLeagueStartRequest>(await req.Content!.ReadAsByteArrayAsync(token));
             opponents.Add(body.RivalPlayerId);
             return MsgPackReply(new ApiErrorResponse { ErrorCode = ErrorCode.BattlePvpOverLegendLeagueChallengeMaxCount }, "1");
         }
@@ -3871,6 +3885,24 @@ static async Task CheckCombatTeams()
         data.LockedEquipmentCharacterGuidListMap[LockEquipmentDeckType.League] = [];
         await funcs.PvpAuto();
         Require(opponents.SequenceEqual([2L, 3L]), "Arena comparison used cooldown metadata instead of actual equipment locks");
+
+        // Two copies of the same character are deployed in different leagues. Only a has a locked weapon.
+        data.LockedEquipmentCharacterGuidListMap[LockEquipmentDeckType.League] = ["a"];
+        data.UserCharacterDtoInfos.Insert(0, new() { Guid = "copy", CharacterId = 1, RarityFlags = CharacterRarityFlags.LR, Level = 300 });
+        data.UserDeckDtoInfos =
+        [
+            new() { DeckUseContentType = DeckUseContentType.BattleLeagueOffense, DeckNo = 2, UserCharacterGuid1 = "copy" },
+            new() { DeckUseContentType = DeckUseContentType.BattleLeagueOffense, DeckNo = 1, UserCharacterGuid2 = "a" },
+            new() { DeckUseContentType = DeckUseContentType.LegendLeagueOffense, UserCharacterGuid1 = "copy" }
+        ];
+        opponents.Clear();
+        await funcs.PvpAuto();
+        await funcs.LegendLeagueAuto();
+        data.UserCharacterDtoInfos.Reverse();
+        await funcs.PvpAuto();
+        await funcs.LegendLeagueAuto();
+        Require(opponents.SequenceEqual([2L, 3L, 2L, 3L]),
+            $"Arena filter used the wrong copy of the attacker, got [{string.Join(", ", opponents)}]");
 
         Masters.DungeonBattleGridTable.Load(MessagePackSerializer.ConvertFromJson(
             $$"""[{"Id":3,"DungeonGridType":{{(int)DungeonBattleGridType.BattleNormal}}}]"""));

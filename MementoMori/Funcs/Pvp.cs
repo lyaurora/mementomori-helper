@@ -1,6 +1,7 @@
 ﻿using MementoMori.Exceptions;
 using MementoMori.Ortega.Common.Enums;
 using MementoMori.Ortega.Common.Utils;
+using MementoMori.Ortega.Custom;
 using MementoMori.Ortega.Share.Data.ApiInterface.Battle;
 using MementoMori.Ortega.Share.Data.ApiInterface.Character;
 using MementoMori.Ortega.Share.Data.Battle;
@@ -44,7 +45,7 @@ public partial class MementoMoriFuncs
                         list.Add((d.PlayerInfo.PlayerId, d.DefenseBattlePower, characterDetailInfos));
                     }
 
-                    var targetPlayerId = await SelectLeagueTarget(log, PlayerOption.BattleLeague, list, lostPlayerIds);
+                    var targetPlayerId = await SelectLeagueTarget(DeckUseContentType.BattleLeagueOffense, PlayerOption.BattleLeague, list, lostPlayerIds);
                     if (targetPlayerId == 0)
                     {
                         // 过滤掉了所有对手，对手列表不会变，别反复刷新
@@ -89,7 +90,7 @@ public partial class MementoMoriFuncs
         });
     }
 
-    private async Task<long> SelectLeagueTarget(Action<string> log, PvpOption pvpOption,
+    private async Task<long> SelectLeagueTarget(DeckUseContentType offenseType, PvpOption pvpOption,
         List<(long playerId, long defenseBattlePower, List<(long characterId, Func<Task<BattleParameter?>> battleParameter)> chareacters)> playerInfoList,
         HashSet<long>? lostPlayerIds = null)
     {
@@ -112,16 +113,18 @@ public partial class MementoMoriFuncs
 
                     break;
                 case CharacterFilterStrategy.PropertyMoreThanSelf:
+                    // 同名卡的等级和锁定装备可能不同，优先比较当前联赛的进攻队员。
+                    var self = UserSyncData.GetDeckUserCharacterDtoInfos(offenseType).FirstOrDefault(d => d.CharacterId == characterFilter.CharacterId)
+                               ?? UserSyncData.UserCharacterDtoInfos?.FirstOrDefault(d => d.CharacterId == characterFilter.CharacterId);
+                    if (string.IsNullOrEmpty(self?.Guid)) break;
+                    var selfParameterValue = BattlePowerCalculatorUtil.CalcCharacterBattleParameter(UserId, self.Guid, LockEquipmentDeckType.League)
+                        .Item2.GetParameter(characterFilter.BattleParameterType);
                     foreach (var (playerId, _, characterDetailInfos) in localplayerInfoList.ToList())
                     {
                         var (characterId, battleParameter) = characterDetailInfos.FirstOrDefault(d => d.characterId == characterFilter.CharacterId);
                         if (characterId == 0) continue;
                         var battleParameters = await battleParameter();
                         var targetParameterValue = battleParameters?.GetParameter(characterFilter.BattleParameterType) ?? 0;
-                        var selfCharacterGuid = UserSyncData.UserCharacterDtoInfos?.FirstOrDefault(d => d.CharacterId == characterId)?.Guid;
-                        if (selfCharacterGuid == null) continue;
-                        var selfParameterValue = BattlePowerCalculatorUtil.CalcCharacterBattleParameter(UserId, selfCharacterGuid, LockEquipmentDeckType.League)
-                            .Item2.GetParameter(characterFilter.BattleParameterType);
                         if (targetParameterValue > selfParameterValue) localplayerInfoList.RemoveAll(x => x.playerId == playerId);
                     }
 
@@ -240,7 +243,7 @@ public partial class MementoMoriFuncs
                         list.Add((d.PlayerInfo.PlayerId, d.DefenseBattlePower, characterDetailInfos));
                     }
 
-                    var targetPlayerId = await SelectLeagueTarget(log, PlayerOption.LegendLeague, list, lostPlayerIds);
+                    var targetPlayerId = await SelectLeagueTarget(DeckUseContentType.LegendLeagueOffense, PlayerOption.LegendLeague, list, lostPlayerIds);
                     if (targetPlayerId == 0)
                     {
                         // 过滤掉了所有对手，对手列表不会变，别反复刷新
