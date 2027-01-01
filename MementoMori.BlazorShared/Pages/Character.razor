@@ -89,7 +89,7 @@
                                         var value = battleParameter.GetParameter(type);
                                         <div class="character-stat">
                                             <dt>@statName</dt>
-                                            <dd>@(value.ToString("N0"))</dd>
+                                            <dd>@ParameterUtil.GetBattleParameterValueText(type, value)</dd>
                                         </div>
                                     }
                                 </dl>
@@ -295,10 +295,7 @@
 
     private long GetEffectiveLevel(UserCharacterDtoInfo character)
     {
-        if (_userSyncData == null) return character.Level;
-        return _userSyncData.IsLevelLinkMember(character.Guid)
-            ? _userSyncData.GetLevelLinkLevel(character.CharacterId)
-            : character.Level;
+        return _userSyncData.GetLinkedLevel(character.Guid, character.CharacterId)?.Level ?? character.Level;
     }
 
     private long GetBattlePower(UserCharacterDtoInfo character)

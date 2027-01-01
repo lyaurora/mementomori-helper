@@ -17,10 +17,20 @@ namespace MementoMori.Ortega.Share.Extensions
 		public static ValueTuple<BaseParameter, BattleParameter> CalcCharacterBattleParameter(
 			this UserCharacterInfo userCharacterInfo, List<UserEquipmentDtoInfo> userEquipmentDtoInfos, ICharacterParameterInfo characterCollectionParameterInfo, long playerRank)
 		{
-			var v9 = userCharacterInfo.DeepCopy();
+			var result = userCharacterInfo.TryCalcCharacterBattleParameter(userEquipmentDtoInfos, characterCollectionParameterInfo, playerRank);
+			return result is { } stats ? (stats.Base, stats.Battle) : (new BaseParameter(), new BattleParameter());
+		}
+
+		// Missing growth rows must not contribute a character to a deck's element bonus.
+		public static (CharacterMB Character, BaseParameter Base, BattleParameter Battle)? TryCalcCharacterBattleParameter(
+			this UserCharacterInfo userCharacterInfo, List<UserEquipmentDtoInfo> userEquipmentDtoInfos, ICharacterParameterInfo characterCollectionParameterInfo, long playerRank)
+		{
 			var playerRankMb = Masters.PlayerRankTable.GetById(playerRank);
-			CharacterMB byId = Masters.CharacterTable.GetById(v9.CharacterId);
-			BaseParameterType baseParameterType = byId.JobFlags switch
+			var characterMb = Masters.CharacterTable.GetById(userCharacterInfo.CharacterId);
+			if (playerRankMb == null || characterMb?.InitialBattleParameter == null) return null;
+			var initial = CalcBaseParameter(characterMb, userCharacterInfo.Level, userCharacterInfo.SubLevel, characterMb.RarityFlags, userCharacterInfo.RarityFlags);
+			if (initial == null) return null;
+			BaseParameterType baseParameterType = characterMb.JobFlags switch
 			{
 				JobFlags.Warrior => BaseParameterType.Muscle,
 				JobFlags.Sniper => BaseParameterType.Energy,
@@ -28,8 +38,7 @@ namespace MementoMori.Ortega.Share.Extensions
 				_ => BaseParameterType.Health
 			};
 
-			BaseParameter baseParameter = CalcBaseParameter(byId, v9.Level, v9.SubLevel, byId.RarityFlags, v9.RarityFlags)
-				.Add(GetEquipmentBaseParameter(userEquipmentDtoInfos));
+			var baseParameter = initial.Add(GetEquipmentBaseParameter(userEquipmentDtoInfos));
 
 			var baseParameterChangeInfos = new List<BaseParameterChangeInfo>();
 			var battleParameterChangeInfos = new List<BattleParameterChangeInfo>();
@@ -38,14 +47,7 @@ namespace MementoMori.Ortega.Share.Extensions
 			baseParameterChangeInfos.AddRange(parameterOfSphere.Item1);
 			battleParameterChangeInfos.AddRange(parameterOfSphere.Item2);
 			
-			var battleParameterListOfEquipment = GetBattleParameterListOfEquipment(userEquipmentDtoInfos);
-			battleParameterChangeInfos.AddRange(battleParameterListOfEquipment);
-			
-			var matchlessSacredTreasureParameterList = GetMatchlessSacredTreasureParameterList(userEquipmentDtoInfos);
-			battleParameterChangeInfos.AddRange(matchlessSacredTreasureParameterList);
-			
-			var legendSacredTreasureParameterList = GetLegendSacredTreasureParameterList(userEquipmentDtoInfos);
-			battleParameterChangeInfos.AddRange(legendSacredTreasureParameterList);
+			AddEquipmentBattleParameters(userEquipmentDtoInfos, battleParameterChangeInfos);
 			
 			var setEquipmentEffect = GetSetEquipmentEffect(userCharacterInfo.CharacterId, userEquipmentDtoInfos);
 			baseParameterChangeInfos.AddRange(setEquipmentEffect.Item1);
@@ -67,9 +69,9 @@ namespace MementoMori.Ortega.Share.Extensions
 			CalcBaseParameterChangeInfo(baseParameter, baseParameterChangeInfos, userCharacterInfo.Level);
 			var battleParameterDict = GetBattleParameterDict(battleParameterChangeInfos, userCharacterInfo.Level);
 			
-			var battleParameter = CreateBattleParameter(byId.InitialBattleParameter.DeepCopy(), baseParameter, baseParameterType, playerRankMb, battleParameterDict.Item1, battleParameterDict.Item2);
+			var battleParameter = CreateBattleParameter(characterMb.InitialBattleParameter.DeepCopy(), baseParameter, baseParameterType, playerRankMb, battleParameterDict.Item1, battleParameterDict.Item2);
 
-			return (baseParameter, battleParameter); 
+			return (characterMb, baseParameter, battleParameter);
 		}
 
 		public static ValueTuple<BaseParameter, BattleParameter> CalcCharacterBattleParameter(
@@ -288,9 +290,10 @@ namespace MementoMori.Ortega.Share.Extensions
 
 		public static BaseParameter CalcBaseParameter(CharacterMB characterMB, long level, int subLevel, CharacterRarityFlags initialRarityFlags, CharacterRarityFlags nowRarityFlags)
 		{
-			var v8 = level;
 			var characterPotentialMb = Masters.CharacterPotentialTable.GetByLevelAndSubLevel(level, subLevel);
 			var characterPotentialCoefficientMb = Masters.CharacterPotentialCoefficientTable.GetByInitialRarityAndNowRarity(initialRarityFlags, nowRarityFlags);
+			if (characterMB?.BaseParameterCoefficient == null || characterPotentialMb == null || characterPotentialCoefficientMb?.RarityCoefficientInfo == null)
+				return null;
 			
 			long BaseParameterGrossCoefficient = characterMB.BaseParameterGrossCoefficient;
 			if (BaseParameterGrossCoefficient == 0)
@@ -393,61 +396,19 @@ namespace MementoMori.Ortega.Share.Extensions
 			return (addParameters, mulParameters);
 		}
 
-		private static List<BattleParameterChangeInfo> GetBattleParameterListOfEquipment(List<UserEquipmentDtoInfo> equipmentInfoList)
+		private static void AddEquipmentBattleParameters(List<UserEquipmentDtoInfo> equipmentInfoList, List<BattleParameterChangeInfo> changes)
 		{
-			List<BattleParameterChangeInfo> list = new List<BattleParameterChangeInfo>();
-
-			foreach (var userEquipmentDtoInfo in equipmentInfoList)
+			foreach (var equipment in equipmentInfoList)
 			{
-				var equipmentMb = Masters.EquipmentTable.GetById(userEquipmentDtoInfo.EquipmentId);
-				if (equipmentMb?.BattleParameterChangeInfo == null) continue;
-				var ratio = 1.0;
-				if (userEquipmentDtoInfo.ReinforcementLv > 0)
-				{
-					var equipmentReinforcementParameterMb = Masters.EquipmentReinforcementParameterTable.GetById(userEquipmentDtoInfo.ReinforcementLv);
-					if (equipmentReinforcementParameterMb != null) ratio = equipmentReinforcementParameterMb.ReinforcementCoefficient;
-				}
-				list.Add(new BattleParameterChangeInfo()
-				{
-					BattleParameterType = equipmentMb.BattleParameterChangeInfo.BattleParameterType,
-					ChangeParameterType = equipmentMb.BattleParameterChangeInfo.ChangeParameterType,
-					Value = equipmentMb.BattleParameterChangeInfo.Value * ratio
-				});
+				var mb = Masters.EquipmentTable.GetById(equipment.EquipmentId);
+				if (mb == null) continue;
+				if (EquipmentUtil.GetEquipmentReinforcementBaseParameter(mb, equipment.ReinforcementLv) is { } basic)
+					changes.Add(basic);
+				if (EquipmentUtil.GetSacredParameter(mb.SlotType, equipment.MatchlessSacredTreasureLv, SacredTreasureType.Matchless) is { } matchless)
+					changes.Add(matchless);
+				if (EquipmentUtil.GetSacredParameter(mb.SlotType, equipment.LegendSacredTreasureLv, SacredTreasureType.Legend) is { } legend)
+					changes.Add(legend);
 			}
-			return list;
-		}
-
-		private static List<BattleParameterChangeInfo> GetLegendSacredTreasureParameterList(List<UserEquipmentDtoInfo> equipmentInfoList)
-		{
-			List<BattleParameterChangeInfo> list = new List<BattleParameterChangeInfo>();
-			foreach (var userEquipmentDtoInfo in equipmentInfoList)
-			{
-				if (userEquipmentDtoInfo.LegendSacredTreasureLv > 0)
-				{
-					var equipmentMb = Masters.EquipmentTable.GetById(userEquipmentDtoInfo.EquipmentId);
-					if (equipmentMb == null) continue;
-					var equipmentLegendSacredTreasureMb = Masters.EquipmentLegendSacredTreasureTable.GetByLevel(userEquipmentDtoInfo.LegendSacredTreasureLv);
-					if (equipmentLegendSacredTreasureMb != null) list.Add(equipmentLegendSacredTreasureMb.GetValue(equipmentMb.SlotType));
-				}
-			}
-
-			return list;
-		}
-
-		private static List<BattleParameterChangeInfo> GetMatchlessSacredTreasureParameterList(List<UserEquipmentDtoInfo> equipmentInfoList)
-		{
-			List<BattleParameterChangeInfo> list = new List<BattleParameterChangeInfo>();
-			foreach (var userEquipmentDtoInfo in equipmentInfoList)
-			{
-				if (userEquipmentDtoInfo.MatchlessSacredTreasureLv > 0)
-				{
-					var equipmentMb = Masters.EquipmentTable.GetById(userEquipmentDtoInfo.EquipmentId);
-					if (equipmentMb == null) continue;
-					var equipmentMatchlessSacredTreasureMb = Masters.EquipmentMatchlessSacredTreasureTable.GetByLevel(userEquipmentDtoInfo.MatchlessSacredTreasureLv);
-					if (equipmentMatchlessSacredTreasureMb != null) list.Add(equipmentMatchlessSacredTreasureMb.GetValue(equipmentMb.SlotType));
-				}
-			}
-			return list;
 		}
 
 		private static ValueTuple<List<BaseParameterChangeInfo>, List<BattleParameterChangeInfo>> GetParameterOfSphere(

@@ -68,7 +68,7 @@ namespace MementoMori.Ortega.Common.Utils
 				return value.ToStringWithComma();
 			}
 
-			return Masters.TextResourceTable.Get("[BattleParameterPercentFormat]", (double)(int)value * 0.01).FixSeparatorsForLocator();
+			return Masters.TextResourceTable.Get("[BattleParameterPercentFormat]", value * 0.01).FixSeparatorsForLocator();
 		}
 
 		private static bool IsPercentFormat(BattleParameterChangeInfo battleParameterChangeInfo)

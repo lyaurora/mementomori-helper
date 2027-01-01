@@ -15,15 +15,7 @@ namespace MementoMori.Ortega.Share.Master.Table
 				}
 			}
 
-			string text = string.Format("CharacterPotentialCoefficientMB is null. initialRarity:{0} nowRarity:{1}", initialRarityFlags, nowRarityFlags);
-			throw new Exception(text);
-			// int num = 0;
-			// if (num < (int)nowRarityFlags)
-			// {
-			// 	num++;
-			// }
-			// CharacterPotentialCoefficientMB characterPotentialCoefficientMB;
-			// return characterPotentialCoefficientMB;
+			return null;
 		}
 
 		public CharacterPotentialCoefficientTable()

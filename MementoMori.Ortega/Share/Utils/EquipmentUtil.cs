@@ -165,15 +165,18 @@ namespace MementoMori.Ortega.Share.Utils
 			throw new NotImplementedException();
 		}
 
-		public static BattleParameterChangeInfo GetSacredParameter(EquipmentSlotType slotType, long level, SacredTreasureType treasureType)
+#nullable enable annotations
+		public static BattleParameterChangeInfo? GetSacredParameter(EquipmentSlotType slotType, long level, SacredTreasureType treasureType)
 		{
+			if (level <= 0) return null;
 			return treasureType switch
 			{
-				SacredTreasureType.Legend => Masters.EquipmentLegendSacredTreasureTable.GetByLevel(level).GetValue(slotType),
-				SacredTreasureType.Matchless => Masters.EquipmentMatchlessSacredTreasureTable.GetByLevel(level).GetValue(slotType),
-				_ => new BattleParameterChangeInfo()
+				SacredTreasureType.Legend => Masters.EquipmentLegendSacredTreasureTable.GetByLevel(level)?.GetValue(slotType),
+				SacredTreasureType.Matchless => Masters.EquipmentMatchlessSacredTreasureTable.GetByLevel(level)?.GetValue(slotType),
+				_ => null
 			};
 		}
+#nullable restore annotations
 
 		// public static SacredTreasureInfo GetSacredTreasureInfoAfter(this IReadOnlyEquipment equipment, List<IReadOnlyEquipment> equipmentList, List<UserMatchlessSacredTreasureExpItem> matchlessSacredTreasureExpItemList)
 		// {
@@ -387,21 +390,23 @@ namespace MementoMori.Ortega.Share.Utils
 
 		public static BattleParameterChangeInfo GetEquipmentReinforcementBaseParameter(long equipmentId, long reinforcementLv)
 		{
-			EquipmentMB equipmentMb = Masters.EquipmentTable.GetById(equipmentId);
-			if (equipmentMb != null)
-			{
-				var equipmentReinforcementParameterMb = Masters.EquipmentReinforcementParameterTable.GetByLevel(reinforcementLv);
-				
-				BattleParameterChangeInfo battleParameterChangeInfo = new BattleParameterChangeInfo
-				{
-					BattleParameterType = equipmentMb.BattleParameterChangeInfo.BattleParameterType,
-					ChangeParameterType = equipmentMb.BattleParameterChangeInfo.ChangeParameterType,
-					Value = equipmentMb.BattleParameterChangeInfo.Value * equipmentReinforcementParameterMb?.ReinforcementCoefficient ?? 0
-				};
-				return battleParameterChangeInfo;
-			}
-			return new BattleParameterChangeInfo();
+			return GetEquipmentReinforcementBaseParameter(Masters.EquipmentTable.GetById(equipmentId), reinforcementLv) ?? new BattleParameterChangeInfo();
 		}
+
+#nullable enable annotations
+		public static BattleParameterChangeInfo? GetEquipmentReinforcementBaseParameter(EquipmentMB? equipment, long reinforcementLv)
+		{
+			if (equipment?.BattleParameterChangeInfo is not { } effect) return null;
+			// There is no reinforcement row at level zero. The unmodified equipment still contributes its base value.
+			var reinforcement = reinforcementLv > 0 ? Masters.EquipmentReinforcementParameterTable.GetById(reinforcementLv) : null;
+			return new BattleParameterChangeInfo
+			{
+				BattleParameterType = effect.BattleParameterType,
+				ChangeParameterType = effect.ChangeParameterType,
+				Value = effect.Value * (reinforcement?.ReinforcementCoefficient ?? 1.0)
+			};
+		}
+#nullable restore annotations
 
 		private static void AddRarityEvolutionItems(long equipmentId, List<IUserItem> itemList)
 		{

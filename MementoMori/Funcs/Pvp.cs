@@ -120,10 +120,8 @@ public partial class MementoMoriFuncs
                         var targetParameterValue = battleParameters?.GetParameter(characterFilter.BattleParameterType) ?? 0;
                         var selfCharacterGuid = UserSyncData.UserCharacterDtoInfos?.FirstOrDefault(d => d.CharacterId == characterId)?.Guid;
                         if (selfCharacterGuid == null) continue;
-                        var lockType = UserSyncData.ReleaseLockEquipmentCooldownTimeStampMap?.ContainsKey(LockEquipmentDeckType.League) == true
-                            ? LockEquipmentDeckType.League
-                            : LockEquipmentDeckType.None;
-                        var selfParameterValue = BattlePowerCalculatorUtil.CalcCharacterBattleParameter(UserId, selfCharacterGuid, lockType).Item2.GetParameter(characterFilter.BattleParameterType);
+                        var selfParameterValue = BattlePowerCalculatorUtil.CalcCharacterBattleParameter(UserId, selfCharacterGuid, LockEquipmentDeckType.League)
+                            .Item2.GetParameter(characterFilter.BattleParameterType);
                         if (targetParameterValue > selfParameterValue) localplayerInfoList.RemoveAll(x => x.playerId == playerId);
                     }
 

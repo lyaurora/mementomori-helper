@@ -6,20 +6,16 @@ namespace MementoMori.Ortega.Share.Master.Table
 	{
 		public CharacterPotentialMB GetByLevelAndSubLevel(long level, long subLevel)
 		{
+			CharacterPotentialMB fallback = null;
 			foreach (var data in _datas)
 			{
-				if (data.CharacterLevel == level && data.CharacterSubLevel == subLevel)
-				{
-					return data;
-				}
-
-                if (data.CharacterLevel == level && data.CharacterSubLevel == 0)
-                {
-                    return data;
-                }
+				if (data.CharacterLevel != level) continue;
+				if (data.CharacterSubLevel == subLevel) return data;
+				// Sublevel zero normally precedes the exact sublevel in the Master file.
+				if (data.CharacterSubLevel == 0) fallback ??= data;
 			}
 
-			return null;
+			return fallback;
 		}
 
 		public CharacterPotentialTable()

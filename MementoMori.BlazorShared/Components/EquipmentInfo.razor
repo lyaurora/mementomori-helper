@@ -10,8 +10,10 @@
 @using MementoMori.WebUI.UI
 @inject AtlasManager AtlasManager
 
-@if (equipmentMb != null && baseEffect != null)
+@if (Masters.EquipmentTable.GetById(EquipmentDtoInfo.EquipmentId) is { } equipmentMb)
 {
+    var legend = EquipmentUtil.GetSacredParameter(equipmentMb.SlotType, EquipmentDtoInfo.LegendSacredTreasureLv, SacredTreasureType.Legend);
+    var matchless = EquipmentUtil.GetSacredParameter(equipmentMb.SlotType, EquipmentDtoInfo.MatchlessSacredTreasureLv, SacredTreasureType.Matchless);
 <div class="equipment-info @(MiniMode ? "equipment-info-compact" : "")">
     <section class="equipment-section">
         <div class="equipment-name-row">
@@ -22,21 +24,24 @@
                 }
             </span>
             <div class="equipment-name">
-                <strong>@equipmentName</strong>
+                <strong>@Tr(equipmentMb.NameKey)</strong>
                 <span>@(Tr(equipmentMb.RarityFlags))</span>
                 <span class="equipment-number">@(EquipmentDtoInfo.ReinforcementLv)/@(equipmentMb.EquipmentLv)</span>
             </div>
         </div>
     </section>
-    <section class="equipment-section">
-        <h3 class="equipment-section-title">@Tr("[CharacterEquipmentBasicEffect]")</h3>
-        <dl class="equipment-stat-grid equipment-stat-single">
-            <div class="equipment-stat">
-                <dt>@(Tr(baseEffect.BattleParameterType))</dt>
-                <dd>@(ParameterUtil.GetBattleParameterValueText(baseEffect))</dd>
-            </div>
-        </dl>
-    </section>
+    @if (EquipmentUtil.GetEquipmentReinforcementBaseParameter(equipmentMb, EquipmentDtoInfo.ReinforcementLv) is { } baseEffect)
+    {
+        <section class="equipment-section">
+            <h3 class="equipment-section-title">@Tr("[CharacterEquipmentBasicEffect]")</h3>
+            <dl class="equipment-stat-grid equipment-stat-single">
+                <div class="equipment-stat">
+                    <dt>@Tr(baseEffect.BattleParameterType)</dt>
+                    <dd>@ParameterUtil.GetBattleParameterValueText(baseEffect)</dd>
+                </div>
+            </dl>
+        </section>
+    }
     <section class="equipment-section">
         <h3 class="equipment-section-title">@Tr("[CharacterEquipmentAdditionalEffect]")</h3>
         <dl class="equipment-stat-grid">
@@ -49,37 +54,30 @@
             }
         </dl>
     </section>
-    @if (sacredType != SacredTreasureType.None)
+    @if (legend != null || matchless != null)
     {
         <section class="equipment-section">
             <h3 class="equipment-section-title">@Tr("[EquipmentSacredTreasureBonusLabel]")</h3>
             <dl class="equipment-effect-list">
-                @if (sacredType == SacredTreasureType.DualStatus || sacredType == SacredTreasureType.Legend)
+                @if (legend != null)
                 {
-                    var info = EquipmentUtil.GetSacredParameter(equipmentMb.SlotType, EquipmentDtoInfo.LegendSacredTreasureLv, SacredTreasureType.Legend);
-                    var value = ParameterUtil.GetBattleParameterValueText(info);
-
                     <div class="equipment-effect">
                         <dt>@Tr("[CommonItemLegendGenialLevelFormat]", EquipmentDtoInfo.LegendSacredTreasureLv)</dt>
-                        <dd><span>@(Tr(info.BattleParameterType))</span><strong>@(value)</strong></dd>
+                        <dd><span>@Tr(legend.BattleParameterType)</span><strong>@ParameterUtil.GetBattleParameterValueText(legend)</strong></dd>
                     </div>
                 }
-                @if (sacredType == SacredTreasureType.DualStatus || sacredType == SacredTreasureType.Matchless)
+                @if (matchless != null)
                 {
-                    var info = EquipmentUtil.GetSacredParameter(equipmentMb.SlotType, EquipmentDtoInfo.MatchlessSacredTreasureLv, SacredTreasureType.Matchless);
-                    var value = ParameterUtil.GetBattleParameterValueText(info);
-
                     <div class="equipment-effect">
                         <dt>@Tr("[CommonItemMatchlessGenialLevelFormat]", EquipmentDtoInfo.MatchlessSacredTreasureLv)</dt>
-                        <dd><span>@(Tr(info.BattleParameterType))</span><strong>@(value)</strong></dd>
+                        <dd><span>@Tr(matchless.BattleParameterType)</span><strong>@ParameterUtil.GetBattleParameterValueText(matchless)</strong></dd>
                     </div>
                 }
             </dl>
         </section>
     }
-    @if (equipmentMb.EquipmentSetId > 0)
+    @if (equipmentMb.EquipmentSetId > 0 && Masters.EquipmentSetTable.GetById(equipmentMb.EquipmentSetId) is { EffectList.Count: > 0 } equipmentSetMb)
     {
-        var equipmentSetMb = Masters.EquipmentSetTable.GetById(equipmentMb.EquipmentSetId);
         var setName = Tr(equipmentSetMb.NameKey);
 
         <section class="equipment-section">
@@ -94,11 +92,12 @@
                         key = Tr(info.BattleParameterChangeInfo.BattleParameterType);
                         value = ParameterUtil.GetBattleParameterValueText(info.BattleParameterChangeInfo);
                     }
-                    else
+                    else if (info.BaseParameterChangeInfo != null)
                     {
                         key = Tr(info.BaseParameterChangeInfo.BaseParameterType);
-                        value = ParameterUtil.GetBaseParameterValueText(info.BaseParameterChangeInfo.ChangeParameterType, info.BaseParameterChangeInfo.Value);
+                        value = ParameterUtil.GetBaseParameterValueText(info.BaseParameterChangeInfo);
                     }
+                    else continue;
 
                     var inactive = ChangedSetEquipmentCount < info.RequiredEquipmentCount;
                     <div class="equipment-effect" aria-disabled="@(inactive ? "true" : "false")">
@@ -115,10 +114,9 @@
             </dl>
         </section>
     }
-    @if (!MiniMode && equipmentMb.ExclusiveEffectId > 0)
+    @if (!MiniMode && equipmentMb.ExclusiveEffectId > 0 &&
+        Masters.EquipmentExclusiveSkillDescriptionTable.GetById(equipmentMb.EquipmentExclusiveSkillDescriptionId) is { } skillDescriptionMb)
     {
-        var effectMb = Masters.EquipmentExclusiveEffectTable.GetById(equipmentMb.ExclusiveEffectId);
-        var skillDescriptionMb = Masters.EquipmentExclusiveSkillDescriptionTable.GetById(equipmentMb.EquipmentExclusiveSkillDescriptionId);
         var desKeys = new[] {skillDescriptionMb.Description1Key, skillDescriptionMb.Description2Key, skillDescriptionMb.Description3Key};
 
         <section class="equipment-section">
@@ -148,6 +146,9 @@
                 }
             </dl>
         </section>
+    }
+    @if (!MiniMode && equipmentMb.ExclusiveEffectId > 0 && Masters.EquipmentExclusiveEffectTable.GetById(equipmentMb.ExclusiveEffectId) is { } effectMb)
+    {
         <section class="equipment-section">
             <h3 class="equipment-section-title">@StripLeadingSquare(Tr("[CharacterEquipmentExclusivePassiveEffect]"))</h3>
             <dl class="equipment-stat-grid">
@@ -216,29 +217,6 @@
 
     [Parameter]
     public bool MiniMode { get; set; }
-
-    private EquipmentMB? equipmentMb { get; set; }
-
-    private string equipmentName { get; set; } = string.Empty;
-
-    private BattleParameterChangeInfo? baseEffect { get; set; }
-
-    private SacredTreasureType sacredType { get; set; }
-
-    protected override void OnParametersSet()
-    {
-        equipmentMb = Masters.EquipmentTable.GetById(EquipmentDtoInfo.EquipmentId);
-        if (equipmentMb == null)
-        {
-            equipmentName = string.Empty;
-            baseEffect = null;
-            sacredType = SacredTreasureType.None;
-            return;
-        }
-        equipmentName = Tr(equipmentMb.NameKey);
-        baseEffect = EquipmentUtil.GetEquipmentReinforcementBaseParameter(EquipmentDtoInfo.EquipmentId, EquipmentDtoInfo.ReinforcementLv);
-        sacredType = EquipmentDtoInfo.GetSacredTreasureType();
-    }
 
     private static string StripLeadingSquare(string text) => string.IsNullOrEmpty(text) ? text : text.TrimStart('■', '▪', '□', ' ');
 

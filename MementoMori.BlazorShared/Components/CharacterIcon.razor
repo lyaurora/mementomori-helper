@@ -13,8 +13,8 @@
     var characterMb = Masters.CharacterTable.GetById(UserCharacterInfo.CharacterId);
     var element = characterMb != null ? AtlasManager.GetIconCharacterElement(characterMb.ElementType) : null;
     var scale = Size / 128.0; // 128 默认大小
-    var isLevelLinkMember = CheckLevelLink && AccountSelection.Current.Funcs.UserSyncData.IsLevelLinkMember(UserCharacterInfo.Guid);
-    var level = isLevelLinkMember ? AccountSelection.Current.Funcs.UserSyncData.GetLevelLinkLevel(UserCharacterInfo.CharacterId) : UserCharacterInfo.Level;
+    var linked = CheckLevelLink ? AccountSelection.Current.Funcs.UserSyncData.GetLinkedLevel(UserCharacterInfo.Guid, UserCharacterInfo.CharacterId) : null;
+    var level = linked?.Level ?? UserCharacterInfo.Level;
     var filter = UserCharacterInfo.RarityFlags switch
     {
         CharacterRarityFlags.None => "none",
@@ -35,7 +35,7 @@
         <div class="icon-background" style="background-image: url(@AtlasManager.AssetsUrl/AddressableLocalAssets/Atlas/plate_character.png);"></div>
         <div class="icon-avatar" style="background-image: url(@AtlasManager.GetCharacterIcon(UserCharacterInfo.CharacterId));"></div>
         <div class="icon-border" style="border-image-source: url(@sprite);filter: @(filter);"></div>
-        <span class="icon-level" style="color: @(isLevelLinkMember ? "#abe4e6" : "white");">Lv @level</span>
+    <span class="icon-level" style="color: @(linked.HasValue ? "#abe4e6" : "white");">Lv @level</span>
         @if (!string.IsNullOrEmpty(deco))
         {
             <img class="icon-deco" src="@deco" loading="lazy" decoding="async"/>

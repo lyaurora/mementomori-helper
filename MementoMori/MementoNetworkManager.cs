@@ -296,7 +296,9 @@ public partial class MementoNetworkManager : IDisposable
 
     public async Task DownloadAssets(string gameOs, string assetsPath, string assetsTmpPath, CancellationToken cancellationToken)
     {
-        var assetCatalogUriFormat = AssetCatalogFixedUriFormat ?? AssetCatalogUriFormat ?? throw new InvalidOperationException("Initialize the network manager before downloading assets.");
+        var assetCatalogUriFormat = AssetCatalogFixedUriFormat;
+        if (string.IsNullOrWhiteSpace(assetCatalogUriFormat)) assetCatalogUriFormat = AssetCatalogUriFormat;
+        if (string.IsNullOrWhiteSpace(assetCatalogUriFormat)) throw new InvalidOperationException("No asset catalog URL is available. Initialize the network manager before downloading assets.");
         _logger.LogInformation("Downloading asset catalog...");
         var name = $"{gameOs}/{MoriHttpClientHandler.OrtegaAssetVersion}.json";
         var assetCatalogUrl = string.Format(assetCatalogUriFormat, name);

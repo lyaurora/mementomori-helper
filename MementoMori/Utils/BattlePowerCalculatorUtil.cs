@@ -1,6 +1,7 @@
 ﻿using MementoMori.Common;
 using MementoMori.Ortega.Custom;
 using MementoMori.Ortega.Share.Calculators;
+using MementoMori.Ortega.Share.Data;
 using MementoMori.Ortega.Share.Data.Battle;
 using MementoMori.Ortega.Share.Data.Character;
 using MementoMori.Ortega.Share.Data.DtoInfo;
@@ -55,7 +56,7 @@ public static class BattlePowerCalculatorUtil
         return BattlePowerCalculator.CalculateBattlePower(battleParameter, baseParameter);
     }
 
-    public static long GetUserCharacterBattlePower(Ortega.Share.Data.UserSyncData syncData, UserCharacterDtoInfo userCharacterDtoInfo,
+    public static long GetUserCharacterBattlePower(UserSyncData syncData, UserCharacterDtoInfo userCharacterDtoInfo,
         ICharacterParameterInfo collectionParameterInfo,
         LockEquipmentDeckType lockEquipmentDeckType = LockEquipmentDeckType.None)
     {
@@ -70,10 +71,7 @@ public static class BattlePowerCalculatorUtil
 
     public static long GetUserCharacterBattlePower(long userId, List<string> userCharacterGuids, LockEquipmentDeckType lockEquipmentDeckType = LockEquipmentDeckType.None)
     {
-        if (userCharacterGuids == null || userCharacterGuids.Count == 0) return 0;
-        var syncData = GetSyncDataOrDefault(userId);
-        if (syncData == null) return 0;
-        return GetUserCharactersBattlePower(syncData, userCharacterGuids, lockEquipmentDeckType);
+        return GetUserCharactersBattlePower(userId, userCharacterGuids, lockEquipmentDeckType);
     }
 
     public static long GetUserCharactersBattlePower(long userId, List<string> userCharacterGuids, LockEquipmentDeckType lockEquipmentDeckType = LockEquipmentDeckType.None)
@@ -85,40 +83,30 @@ public static class BattlePowerCalculatorUtil
     }
 
     /// <summary>Total battle power of the given characters including element bonus, collection and ember collection parameter bonuses.</summary>
-    public static long GetUserCharactersBattlePower(Ortega.Share.Data.UserSyncData syncData, List<string> userCharacterGuids, LockEquipmentDeckType lockEquipmentDeckType = LockEquipmentDeckType.None)
+    public static long GetUserCharactersBattlePower(UserSyncData syncData, List<string> userCharacterGuids, LockEquipmentDeckType lockEquipmentDeckType = LockEquipmentDeckType.None)
     {
-        if (syncData == null || userCharacterGuids == null || userCharacterGuids.Count == 0) return 0;
-
-        var characters = new List<UserCharacterInfo>();
-        var characterMbs = new List<CharacterMB>();
-        foreach (var guid in userCharacterGuids)
+        if (syncData?.UserStatusDtoInfo == null || userCharacterGuids is not { Count: > 0 }) return 0;
+        var rank = syncData.UserStatusDtoInfo.Rank;
+        var bonuses = (syncData.UserCharacterCollectionDtoInfos ?? []).CalcCharacterParameterInfo(syncData.EmberCollectionSyncData?.ReceivedRewardIdList);
+        var members = new List<(CharacterMB Character, long Level, BaseParameter Base, BattleParameter Battle)>();
+        foreach (var guid in userCharacterGuids.Distinct())
         {
-            if (string.IsNullOrEmpty(guid)) continue;
+            if (string.IsNullOrWhiteSpace(guid)) continue;
             var info = syncData.GetUserCharacterInfoByUserCharacterGuid(guid);
             if (info == null) continue;
-            var characterMb = Masters.CharacterTable.GetById(info.CharacterId);
-            if (characterMb == null) continue;
-            characters.Add(info);
-            characterMbs.Add(characterMb);
+            var equipment = syncData.GetUserEquipmentDtoInfosByCharacterGuid(guid, lockEquipmentDeckType);
+            if (info.TryCalcCharacterBattleParameter(equipment, bonuses, rank) is { } stats)
+                members.Add((stats.Character, info.Level, stats.Base, stats.Battle));
         }
-        if (characters.Count == 0) return 0;
+        if (members.Count == 0) return 0;
 
-        var elementBonusDict = BattleParameterExtension.CalcElementParameterBonus(characterMbs, characters.Count);
-        var rank = syncData.UserStatusDtoInfo?.Rank ?? 0;
-        var characterParameterInfo = (syncData.UserCharacterCollectionDtoInfos ?? []).CalcCharacterParameterInfo(syncData.EmberCollectionSyncData?.ReceivedRewardIdList);
-
+        var elementBonusDict = BattleParameterExtension.CalcElementParameterBonus(members.Select(member => member.Character).ToList(), members.Count);
         long totalPower = 0;
-        for (var i = 0; i < characters.Count; i++)
+        foreach (var member in members)
         {
-            var info = characters[i];
-            var characterMb = characterMbs[i];
-            var userEquipmentDtoInfos = syncData.GetUserEquipmentDtoInfosByCharacterGuid(info.Guid, lockEquipmentDeckType);
-            var (baseParameter, battleParameter) = info.CalcCharacterBattleParameter(userEquipmentDtoInfos, characterParameterInfo, rank);
-            if (elementBonusDict.TryGetValue(characterMb.ElementType, out var bonusList) && bonusList.Count > 0)
-            {
-                BattleParameterExtension.GetParameterBonusResult(battleParameter, bonusList, info.Level);
-            }
-            totalPower += BattlePowerCalculator.CalculateBattlePower(battleParameter, baseParameter);
+            if (elementBonusDict.TryGetValue(member.Character.ElementType, out var bonusList))
+                BattleParameterExtension.GetParameterBonusResult(member.Battle, bonusList, member.Level);
+            totalPower += BattlePowerCalculator.CalculateBattlePower(member.Battle, member.Base);
         }
         return totalPower;
     }
@@ -138,20 +126,38 @@ public static class BattlePowerCalculatorUtil
         throw new NotImplementedException();
     }
 
-    public static long GetUserDeckBattlePower(long userId, DeckUseContentType deckUseContentType, LockEquipmentDeckType lockEquipmentDeckType = LockEquipmentDeckType.None)
+    public static long GetUserDeckBattlePower(long userId, DeckUseContentType deckUseContentType,
+        LockEquipmentDeckType? lockEquipmentDeckType = null, int? deckNo = null)
     {
         var syncData = GetSyncDataOrDefault(userId);
         if (syncData == null) return 0;
-        return GetUserDeckBattlePower(syncData, deckUseContentType, lockEquipmentDeckType);
+        return GetUserDeckBattlePower(syncData, deckUseContentType, lockEquipmentDeckType, deckNo);
     }
 
-    public static long GetUserDeckBattlePower(Ortega.Share.Data.UserSyncData syncData, DeckUseContentType deckUseContentType, LockEquipmentDeckType lockEquipmentDeckType = LockEquipmentDeckType.None)
+    /// <summary>Defaults to the lowest deck number and the content's equipment snapshot. Pass None to use live equipment.</summary>
+    public static long GetUserDeckBattlePower(UserSyncData syncData, DeckUseContentType deckUseContentType,
+        LockEquipmentDeckType? lockEquipmentDeckType = null, int? deckNo = null)
     {
-        if (syncData?.UserDeckDtoInfos == null) return 0;
-        var userDeckDtoInfo = syncData.UserDeckDtoInfos.FirstOrDefault(d => d.DeckUseContentType == deckUseContentType);
-        if (userDeckDtoInfo == null) return 0;
-        return GetUserCharactersBattlePower(syncData, userDeckDtoInfo.GetUserCharacterGuids(), lockEquipmentDeckType);
+        if (syncData == null) return 0;
+        var deck = syncData.GetUserDeck(deckUseContentType, deckNo);
+        if (deck == null) return 0;
+        var lockType = lockEquipmentDeckType ?? GetDeckEquipmentLock(deckUseContentType, syncData.UserFriendBattleOptionDtoInfo);
+        return GetUserCharactersBattlePower(syncData, deck.GetUserCharacterGuids(), lockType);
     }
+
+    private static LockEquipmentDeckType GetDeckEquipmentLock(DeckUseContentType contentType, UserFriendBattleOptionDtoInfo? friendOptions) => contentType switch
+    {
+        DeckUseContentType.BattleLeagueOffense or DeckUseContentType.BattleLeagueDefense
+            or DeckUseContentType.LegendLeagueOffense or DeckUseContentType.LegendLeagueDefense => LockEquipmentDeckType.League,
+        DeckUseContentType.BlueTower => LockEquipmentDeckType.ElementTowerBlue,
+        DeckUseContentType.RedTower => LockEquipmentDeckType.ElementTowerRed,
+        DeckUseContentType.GreenTower => LockEquipmentDeckType.ElementTowerGreen,
+        DeckUseContentType.YellowTower => LockEquipmentDeckType.ElementTowerYellow,
+        DeckUseContentType.GuildBattle or DeckUseContentType.GrandBattle => LockEquipmentDeckType.GuildBattle,
+        DeckUseContentType.FriendBattleOffense when friendOptions?.IsUsedLockEquipmentInOffenseParty == true => LockEquipmentDeckType.League,
+        DeckUseContentType.FriendBattleDefense when friendOptions?.IsUsedLockEquipmentInDefenseParty == true => LockEquipmentDeckType.League,
+        _ => LockEquipmentDeckType.None
+    };
 
     public static ValueTuple<BaseParameter, BattleParameter> CalcCharacterBattleParameter(long userId, string userCharacterGuid,
         LockEquipmentDeckType lockEquipmentDeckType = LockEquipmentDeckType.None)
@@ -176,7 +182,7 @@ public static class BattlePowerCalculatorUtil
         return parameter;
     }
 
-    private static Ortega.Share.Data.UserSyncData? GetSyncDataOrDefault(long userId)
+    private static UserSyncData? GetSyncDataOrDefault(long userId)
     {
         var accountManager = Services.Get<AccountManager>();
         return accountManager.TryGet(userId, out var account) ? account.Funcs?.UserSyncData : null;

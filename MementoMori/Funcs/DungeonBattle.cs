@@ -162,12 +162,13 @@ public partial class MementoMoriFuncs
                 .ToArray();
             var layer = battleInfoResponse.CurrentDungeonBattleLayer.LayerCount;
             var state = battleInfoResponse.UserDungeonDtoInfo.CurrentGridState;
+            var heldRelicIds = battleInfoResponse.UserDungeonDtoInfo.RelicIds ?? [];
             var type = currentGrid.GridMb.DungeonGridType;
             layerSteps[layer] = layerSteps.GetValueOrDefault(layer) + 1;
 
             // 连续 3 轮状态没有变化就停止，避免占着账号锁原地重试
             var progressKey = $"{layer}|{currentGrid.Grid.DungeonGridGuid}|{state}|{battleInfoResponse.UserDungeonDtoInfo.UseDungeonRecoveryItemCount}|" +
-                              $"{battleInfoResponse.UserDungeonDtoInfo.RelicIds.Count}|{battleInfoResponse.UserDungeonBattleCharacterDtoInfos.Sum(d => (long) d.CurrentHpPerMill)}";
+                              $"{heldRelicIds.Count}|{battleInfoResponse.UserDungeonBattleCharacterDtoInfos.Sum(d => (long) d.CurrentHpPerMill)}";
             if (progressKey != lastProgressKey)
             {
                 lastProgressKey = progressKey;
@@ -182,26 +183,20 @@ public partial class MementoMoriFuncs
             async Task DoBattle()
             {
                 // 检查用户编队
-                var battleCharacterGuids = new List<string>();
-                var userDeckDtoInfo = UserSyncData.UserDeckDtoInfos.Find(d => d.DeckUseContentType == DeckUseContentType.DungeonBattle);
+                var userDeckDtoInfo = UserSyncData.GetUserDeck(DeckUseContentType.DungeonBattle);
                 if (userDeckDtoInfo == null) throw new InvalidOperationException("The dungeon battle deck is missing.");
-                foreach (var characterGuid in userDeckDtoInfo.GetUserCharacterGuids())
+                var alive = battleInfoResponse.UserDungeonBattleCharacterDtoInfos
+                    .Where(d => d.CurrentHpPerMill > 0 && !string.IsNullOrEmpty(d.Guid))
+                    .Select(d => d.Guid).ToHashSet();
+                // 保留原编队顺序，每名存活角色只占一个位置，再按战力补齐。
+                var battleCharacterGuids = new List<string>(5);
+                foreach (var guid in userDeckDtoInfo.GetUserCharacterGuids())
                 {
-                    var characterDtoInfo = battleInfoResponse.UserDungeonBattleCharacterDtoInfos.Find(d => d.Guid == characterGuid);
-                    if (characterDtoInfo == null || characterDtoInfo.CurrentHpPerMill == 0)
-                        // 没有角色或者角色挂掉了
-                        continue;
-
-                    battleCharacterGuids.Add(characterGuid);
+                    if (alive.Remove(guid)) battleCharacterGuids.Add(guid);
                 }
-
-                // 检查是否需要补充角色
-                var emptyPosition = 5 - battleCharacterGuids.Count;
-                // 按照战力排序
-                battleCharacterGuids.AddRange(battleInfoResponse.UserDungeonBattleCharacterDtoInfos
-                    .Where(d => !battleCharacterGuids.Contains(d.Guid) && d.CurrentHpPerMill != 0)
-                    .OrderByDescending(d => BattlePowerCalculatorUtil.GetUserCharacterBattlePower(UserId, d.Guid))
-                    .Select(d => d.Guid).Take(emptyPosition));
+                battleCharacterGuids.AddRange(alive
+                    .OrderByDescending(guid => BattlePowerCalculatorUtil.GetUserCharacterBattlePower(UserId, guid))
+                    .Take(5 - battleCharacterGuids.Count));
 
                 // 全灭, 如果已使用的苹果没有超过限制
                 if (battleCharacterGuids.Count == 0 && battleInfoResponse.UserDungeonDtoInfo.UseDungeonRecoveryItemCount < GameConfig.DungeonBattle.MaxUseRecoveryItem)
@@ -589,33 +584,20 @@ public partial class MementoMoriFuncs
                 case DungeonBattleGridState.Reward:
                 {
                     if (type == DungeonBattleGridType.BattleAndRelicReinforce)
-                        await RewardBattleReinforceRelic(battleInfoResponse.UserDungeonDtoInfo.RelicIds, battleInfoResponse.UserDungeonDtoInfo.RelicIds);
+                        await RewardBattleReinforceRelic();
                     else
                     {
                         // 选择加成奖励
-                        var relicId = 0L;
-                        var rewardRelicIds = battleInfoResponse.RewardRelicIds
-                            ?? throw new InvalidDataException("The dungeon reward relic list is missing.");
+                        var relicId = PreferredRelics(battleInfoResponse.RewardRelicIds ?? []).FirstOrDefault();
+                        if (relicId == 0) throw new InvalidDataException("No valid dungeon relic reward is available.");
 
-                        foreach (var info in GameConfig.DungeonBattleRelicSort ?? [])
-                        {
-                            if (rewardRelicIds.Contains(info.Id))
+                        await GetResponse<RewardBattleReceiveRelicRequest, RewardBattleReceiveRelicResponse>(
+                            new RewardBattleReceiveRelicRequest
                             {
-                                relicId = info.Id;
-                                break;
-                            }
-                        }
-
-                        if (relicId == 0) relicId = rewardRelicIds.FirstOrDefault();
-
-                        var rewardBattleReceiveRelicResponse =
-                            await GetResponse<RewardBattleReceiveRelicRequest, RewardBattleReceiveRelicResponse>(
-                                new RewardBattleReceiveRelicRequest
-                                {
-                                    CurrentTermId = battleInfoResponse.CurrentTermId,
-                                    DungeonGridGuid = currentGrid.Grid.DungeonGridGuid,
-                                    SelectedRelicId = relicId
-                                });
+                                CurrentTermId = battleInfoResponse.CurrentTermId,
+                                DungeonGridGuid = currentGrid.Grid.DungeonGridGuid,
+                                SelectedRelicId = relicId
+                            });
                     }
 
                     break;
@@ -624,47 +606,37 @@ public partial class MementoMoriFuncs
                     throw new ArgumentOutOfRangeException();
             }
 
-            async Task RewardBattleReinforceRelic(List<long> newRelicIds, List<long> currentRelicIds)
-            {
-                // 选择加成奖励
-                var upgradableRelics = (newRelicIds ?? []).Where(d =>
-                {
-                    var mb = DungeonBattleRelicTable.GetByReinforceFrom(d);
-                    if (mb == null)
-                        // 不可升级
-                        return false;
-
-                    if (currentRelicIds.Contains(mb.Id))
-                        // 升级后的已经存在了
-                        return false;
-
-                    return true;
-                }).ToList();
-
-                var preferredOrder = (GameConfig.DungeonBattleRelicSort ?? [])
+            IEnumerable<long> PreferredRelics(List<long> available) =>
+                (GameConfig.DungeonBattleRelicSort ?? [])
                     .Select(info => info.Id)
-                    .Where(upgradableRelics.Contains)
-                    .Concat(upgradableRelics)
+                    .Where(available.Contains)
+                    .Concat(available)
+                    .Where(id => id > 0)
                     .Distinct();
 
-                foreach (var relicId in preferredOrder)
+            async Task RewardBattleReinforceRelic()
+            {
+                var upgradableRelics = heldRelicIds.Where(id =>
+                    DungeonBattleRelicTable.GetByReinforceFrom(id) is { Id: > 0 } upgrade && !heldRelicIds.Contains(upgrade.Id)).ToList();
+                foreach (var relicId in PreferredRelics(upgradableRelics))
                 {
                     try
                     {
-                        var rewardBattleReceiveRelicResponse = await GetResponse<RewardBattleReinforceRelicRequest, RewardBattleReinforceRelicResponse>(
+                        await GetResponse<RewardBattleReinforceRelicRequest, RewardBattleReinforceRelicResponse>(
                             new RewardBattleReinforceRelicRequest
                             {
                                 CurrentTermId = battleInfoResponse.CurrentTermId,
                                 DungeonGridGuid = currentGrid.Grid.DungeonGridGuid,
                                 SelectedRelicId = relicId
                             });
-                        break;
+                        return;
                     }
                     catch (ApiErrorException e) when (e.ErrorCode == ErrorCode.DungeonBattleAlreadyHaveRelic)
                     {
                         log($"{TextResourceTable.GetErrorCodeMessage(e.ErrorCode)}, {ResourceStrings.CaveErrorRelicExist}");
                     }
                 }
+                throw new InvalidDataException("No dungeon relic is available for reinforcement.");
             }
         }
     }

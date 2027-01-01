@@ -29,6 +29,7 @@ using MementoMori.Ortega.Share.Data.ApiInterface.User;
 using MementoMori.Ortega.Share.Data.Battle;
 using MementoMori.Ortega.Share.Data.Battle.Result;
 using MementoMori.Ortega.Share.Data.Chat;
+using MementoMori.Ortega.Share.Data.Character;
 using MementoMori.Ortega.Share.Data.DtoInfo;
 using MementoMori.Ortega.Share.Data.DungeonBattle;
 using MementoMori.Ortega.Share.Data.EmberCollection;
@@ -54,6 +55,8 @@ using MementoMori.Ortega.Share.Enums.Battle.Skill;
 using MementoMori.Ortega.Share.Master.Data;
 using MementoMori.Ortega.Share.Master.Table;
 using MementoMori.Ortega.Custom;
+using MementoMori.Ortega.Common.Utils;
+using MementoMori.Ortega.Share.Extensions;
 using MessagePack;
 using System.Collections.Concurrent;
 using System.Reflection;
@@ -118,11 +121,13 @@ var checks = new (string Name, Func<Task> Run)[]
     ("device id is stored per account and survives restarts", CheckDeviceId),
     ("HTTP cancellation and bounded version negotiation", CheckTransport),
     ("account HTTP transport preserves gzip, token isolation and cancellation", CheckAccountHttpHandler),
+    ("asset catalog prefers the fixed URL and falls back for absent or blank formats", CheckAssetCatalogFallback),
     ("manual quick-action batch stops after cancellation", CheckBatchCancellation),
     ("fountain reward fallback, fresh refresh data and cancellation", CheckBountyQuest),
     ("presents make room for waiting tickets and name what stays stuck", CheckPresents),
     ("temple matching times out without treating attempts as exhausted", CheckLocalRaidTimeout),
     ("temple retries stop after connection cancellation or joining a room", CheckLocalRaidRetries),
+    ("temple scoring uses open quests and unclaimed first-clear rewards", CheckLocalRaidRewardWeights),
     ("chat routing, history, reactions, delivery confirmation and cancellation", CheckChat),
     ("4.22/5.0 wire data, incremental sync and master rollback", CheckProtocol),
     ("master ID index preserves order and survives reload failure", CheckMasterIndex),
@@ -140,9 +145,14 @@ var checks = new (string Name, Func<Task> Run)[]
     ("5.3.0 web-store dialog protocol", Check530Protocol),
     ("5.4.1 Star element, EmberCollection, GachaRecycle, ShardReversion and FunctionTicket protocol", Check541Protocol),
     ("5.5.0 character profiles, protocol values and missing equipment/sphere masters", Check550ProtocolAndEquipment),
+    ("rank-up protects boss and idle teams alongside locked and level-linked characters", CheckRankUpTeams),
     ("execution log clear action", CheckExecutionLogClear),
     ("home stale refresh, single-flight dedup and logout timestamp reset", CheckHomeStaleRefresh),
-    ("zero-account AccountManagement empty state, PlatformThemeSync UI ready and startup localization", CheckStartupAndAccountEmptyState)
+    ("zero-account AccountManagement empty state, PlatformThemeSync UI ready and startup localization", CheckStartupAndAccountEmptyState),
+    ("battle power includes exact link sublevels, rank bonuses, ember rewards and equipment", CheckBattleParameters),
+    ("deck power respects deck numbers, unique slots, element bonuses and locked equipment", CheckDeckPower),
+    ("arena filters honor locked equipment and dungeon formation fills unique live slots", CheckCombatTeams),
+    ("character and equipment views format percentages and tolerate incomplete masters", CheckBattleViews)
 };
 var runDir = Directory.CreateTempSubdirectory("mementomori-checks-");
 var originalCwd = Directory.GetCurrentDirectory();
@@ -682,6 +692,46 @@ static async Task CheckAccountHttpHandler()
     }
 }
 
+static async Task CheckAssetCatalogFallback()
+{
+    // Empty addressables catalog. Each encoded table starts with a zero entry count.
+    const string emptyCatalog = """
+        {"m_InstanceProviderData":{"m_ObjectType":{}},"m_SceneProviderData":{"m_ObjectType":{}},
+         "m_ResourceProviderData":[],"m_ProviderIds":[],"m_InternalIds":[],"m_resourceTypes":[],"m_InternalIdPrefixes":[],
+         "m_BucketDataString":"AAAAAA==","m_KeyDataString":"AAAAAA==","m_EntryDataString":"AAAAAA==","m_ExtraDataString":""}
+        """;
+    var (network, funcs) = CreateOfflineAccount();
+    using var networkLifetime = network;
+    using var funcsLifetime = funcs;
+    using var originalTransport = network.MoriHttpClientHandler.InnerHandler;
+    var urls = new GetDataUriResponse { AssetCatalogUriFormat = "https://legacy.invalid/{0}" };
+    network.MoriHttpClientHandler.InnerHandler = new Handler((req, _) =>
+    {
+        Require(req.Version == HttpVersion.Version20 && req.VersionPolicy == HttpVersionPolicy.RequestVersionOrLower,
+            "Game REST requests must prefer HTTP/2 and allow HTTP/1.1 fallback");
+        var response = MsgPackReply(urls);
+        response.Headers.Add("ortegaassetversion", "550");
+        return Task.FromResult(response);
+    });
+    var catalogs = new List<Uri>();
+    ReplaceClient(network, "_unityHttpClient", new HttpClient(new Handler((req, _) =>
+    {
+        catalogs.Add(req.RequestUri!);
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(emptyCatalog) });
+    })));
+    foreach (var fixedFormat in new[] { "https://fixed.invalid/{0}", null, "", "  " })
+    {
+        urls.AssetCatalogFixedUriFormat = fixedFormat;
+        await network.Initialize();
+        await network.DownloadAssets("Android", "assets", "assets-tmp", CancellationToken.None);
+    }
+    urls.AssetCatalogUriFormat = "";
+    await network.Initialize();
+    await Throws<InvalidOperationException>(() => network.DownloadAssets("Android", "assets", "assets-tmp", CancellationToken.None));
+    Require(catalogs.Select(uri => uri.Host).SequenceEqual(["fixed.invalid", "legacy.invalid", "legacy.invalid", "legacy.invalid"])
+            && catalogs.All(uri => uri.AbsolutePath == "/Android/550.json"), "Asset catalog selection or version formatting changed");
+}
+
 static async Task CheckBatchCancellation()
 {
     var auth = new Writable<AuthOption>(new() { AuthUrl = "https://offline.invalid/api/", AppVersion = "4.22.0" });
@@ -899,6 +949,58 @@ static async Task CheckLocalRaidRetries()
         Require(calls == 0, "A pending retry sent another join after finding a room");
     }
     finally { connection.Cancel(); await client.DisposeAsync(); }
+}
+
+static Task CheckLocalRaidRewardWeights()
+{
+    static UserItem Tickets(long count) => new() { ItemType = ItemType.ExchangePlaceItem, ItemId = 4, ItemCount = count };
+    static UserItem Orbs(long count) => new() { ItemType = ItemType.CharacterTrainingMaterial, ItemId = 2, ItemCount = count };
+    GameConfig.WeightedItem[] weights = [new(ItemType.ExchangePlaceItem, 4, 4), new(ItemType.CharacterTrainingMaterial, 2, 3)];
+    var fixedQuest = new LocalRaidQuestInfo { Id = 1, Level = 100, FixedBattleRewards = [Tickets(10)] };
+    var small = new LocalRaidQuestInfo { Id = 2, Level = 110, FirstBattleRewards = [Orbs(1)] };
+    var large = new LocalRaidQuestInfo { Id = 3, Level = 120, FirstBattleRewards = [Orbs(10)] };
+    var closed = new LocalRaidQuestInfo { Id = 4, Level = 500, FixedBattleRewards = [Tickets(1000)] };
+    var response = new GetLocalRaidInfoResponse { OpenLocalRaidQuestIds = [1, 2, 3], LocalRaidQuestInfos = [fixedQuest, small, large] };
+    long Pick() => MementoMoriFuncs.SelectLocalRaidQuestId(response, weights, 0, 0);
+
+    Require(Pick() == 1, "First-clear maximum was taken from the first quest instead of the largest reward");
+    response.LocalRaidQuestInfos.Reverse();
+    Require(Pick() == 1, "Reordering quests changed the winning reward");
+    response.LocalRaidQuestInfos.Add(closed);
+    Require(Pick() == 1, "A closed quest skewed the maximum fixed reward");
+    response.OpenEventLocalRaidQuestIds = [1, 2, 3];
+    response.OpenLocalRaidQuestIds = [4];
+    Require(Pick() == 1, "Non-event rewards influenced event selection");
+
+    response.ClearCountDict = new() { [3] = 1, [2] = 0 };
+    weights[1].Weight = 5;
+    Require(Pick() == 2, "An already claimed reward set the denominator or a zero-clear entry lost its first reward");
+    small.FirstBattleRewards = [Tickets(20)];
+    large.FixedBattleRewards = [Orbs(1)];
+    Require(Pick() == 2, "The fixed reward maximum should take precedence over the first-clear amount");
+    response.OpenEventLocalRaidQuestIds = [99];
+    Require(Pick() == 0, "A missing event quest caused a closed quest to be selected");
+    response.OpenEventLocalRaidQuestIds = [];
+    response.OpenLocalRaidQuestIds = [];
+    Require(Pick() == 0, "An explicitly empty list of open quests should stop the raid");
+    response.OpenLocalRaidQuestIds = null;
+    Require(Pick() != 0, "Legacy quest data without an open-quest list lost its fallback");
+
+    response.LocalRaidQuestInfos =
+    [
+        new() { Id = 40, Level = 200 }, new() { Id = 30, Level = 150 },
+        new() { Id = 20, Level = 150 }, new() { Id = 10, Level = 100 }
+    ];
+    for (var order = 0; order < 2; order++)
+    {
+        Require(MementoMoriFuncs.SelectLocalRaidQuestId(response, [], 150, 0) == 20
+            && MementoMoriFuncs.SelectLocalRaidQuestId(response, [], 0, 1) == 20
+            && MementoMoriFuncs.SelectLocalRaidQuestId(response, [], 0, 2) == 10
+            && !MementoMoriFuncs.HasLowerLocalRaidQuest(response, [], 0, 2),
+            "Same-level raid quests must share one step and select a stable ID");
+        response.LocalRaidQuestInfos.Reverse();
+    }
+    return Task.CompletedTask;
 }
 
 static Task CheckProtocol()
@@ -1490,6 +1592,11 @@ static void VerifyLiveMasterDirectory(string masterDir)
         var multipleProfiles = Masters.CharacterProfileTable.GetArray().Where(p => p.IsMultipleCharacterDisplay).ToArray();
         Require(multipleProfiles.Any(p => p.Birthdays is { Count: > 1 } && p.SwitchButtonNameKeys is { Count: > 1 }),
             "5.5.0 live Master did not decode multiple-character profile fields");
+        var sublevels = Masters.CharacterPotentialTable.GetArray().Where(row => row.CharacterSubLevel > 0).ToArray();
+        Require(sublevels.Length > 0, "Character sublevel rows are missing");
+        foreach (var row in sublevels)
+            Require(Masters.CharacterPotentialTable.GetByLevelAndSubLevel(row.CharacterLevel, row.CharacterSubLevel)?.Id == row.Id,
+                $"Character potential lookup missed {row.CharacterLevel}+{row.CharacterSubLevel}");
         Require(Masters.CharacterRankUpMaterialTable.GetArray().Any(m => m.ElementClassification == ElementClassificationType.StarElement && m.MaterialRankItem != null),
             "5.4.1 CharacterRankUpMaterialTable did not decode StarElement MaterialRankItem");
         Require(Masters.TradeShopTabTable.GetArray().Any(t => t.ManualUpdateItem != null),
@@ -1518,7 +1625,7 @@ static void VerifyLiveMasterDirectory(string masterDir)
             Require(Masters.LimitedLoginBonusRewardListTable.GetById(lb.RewardListId) != null, $"Missing RewardListId {lb.RewardListId} for LimitedLoginBonus {lb.Id}");
         foreach (var ar in Masters.AchieveRankingRewardTable.GetArray())
             Require(!MementoMoriFuncs.FormatAchieveRankingTargetDescription(ar).Contains("{0}"), $"Unformatted placeholder in AchieveRankingReward {ar.Id}");
-        Console.WriteLine($"PASS: verified live Master ({Masters.CharacterTable.Count()} characters, {Masters.QuestTable.Count()} quests, {Masters.LimitedEventTable.Count()} limited events, {Masters.EmberCollectionTable.Count()} ember collection tiers, {Masters.FeatureRedirectSettingsTable.Count()} feature redirects, {multipleProfiles.Length} multiple-character profiles; 3 large enemy tables skipped)");
+        Console.WriteLine($"PASS: verified live Master ({Masters.CharacterTable.Count()} characters, {sublevels.Length} character sublevels, {Masters.QuestTable.Count()} quests, {Masters.LimitedEventTable.Count()} limited events, {Masters.EmberCollectionTable.Count()} ember collection tiers, {Masters.FeatureRedirectSettingsTable.Count()} feature redirects, {multipleProfiles.Length} multiple-character profiles; 3 large enemy tables skipped)");
     }
     finally
     {
@@ -2183,10 +2290,18 @@ static async Task CheckDungeonBattleFixes()
     await funcs2.AutoDungeonBattle();
     Require(selectedGridGuids.LastOrDefault() == "battle", "PreferTreasureChest=false did not pick BattleNormal grid");
 
-    // 3. Incomplete state must fail before battle, recovery-item use or reward claims.
+    // 3. Incomplete state must stop before an action. Exercise regular and reinforcement rewards separately.
+    Masters.DungeonBattleGridTable.Load(MessagePackSerializer.ConvertFromJson($$"""
+        [{"Id":3,"DungeonGridType":{{(int)DungeonBattleGridType.BattleNormal}}},
+         {"Id":4,"DungeonGridType":{{(int)DungeonBattleGridType.BattleAndRelicReinforce}}}]
+        """));
+    Masters.DungeonBattleRelicTable.Load(MessagePackSerializer.ConvertFromJson("""
+        [{"Id":5,"ReinforceFrom":0},{"Id":6,"ReinforceFrom":5},{"Id":8,"ReinforceFrom":7}]
+        """));
     var guardConfig = new Writable<GameConfig>(new()
     {
-        DungeonBattle = new GameConfig.DungeonBattleConfig { MaxUseRecoveryItem = 1 }
+        DungeonBattle = new GameConfig.DungeonBattleConfig { MaxUseRecoveryItem = 1 },
+        DungeonBattleRelicSort = [new() { Id = 0 }, new() { Id = 7 }]
     });
     var guardAuth = new Writable<AuthOption>(new() { AuthUrl = "https://offline.invalid/api/", AppVersion = "5.2.0" });
     var guardManager = Construct<AccountManager>(guardAuth, guardConfig, NullLogger<AccountManager>.Instance);
@@ -2197,9 +2312,23 @@ static async Task CheckDungeonBattleFixes()
     MementoMori.Common.Services.Setup(scoringServices);
     try
     {
-        foreach (var (state, currentHp) in new[]
-                 { (DungeonBattleGridState.Selected, 1000), (DungeonBattleGridState.Selected, 0), (DungeonBattleGridState.Reward, 0) })
+        foreach (var (state, currentHp, offered, held, expected) in new (DungeonBattleGridState, int, List<long>?, List<long>?, long?)[]
         {
+            (DungeonBattleGridState.Selected, 1000, null, null, null),
+            (DungeonBattleGridState.Selected, 0, null, null, null),
+            (DungeonBattleGridState.Reward, 0, null, null, null),
+            (DungeonBattleGridState.Reward, 0, [], null, null),
+            (DungeonBattleGridState.Reward, 0, [0, -1], null, null),
+            (DungeonBattleGridState.Reward, 0, [0, 5, 7], null, 7),
+            (DungeonBattleGridState.Reward, 0, [0, 5, 6], null, 5),
+            (DungeonBattleGridState.Reward, 0, null, [], null),
+            (DungeonBattleGridState.Reward, 0, null, [0], null),
+            (DungeonBattleGridState.Reward, 0, null, [0, 5, 6], null),
+            (DungeonBattleGridState.Reward, 0, null, [0, 5, 7], 7)
+        })
+        {
+            long? selected = null;
+            using var stopAfterReward = new CancellationTokenSource();
             var requestedPaths = new List<string>();
             var incompleteInfo = new GetDungeonBattleInfoResponse
             {
@@ -2207,24 +2336,38 @@ static async Task CheckDungeonBattleFixes()
                 CurrentDungeonBattleLayer = new DungeonBattleLayer
                 {
                     LayerCount = 1,
-                    DungeonGrids = [new() { DungeonGridGuid = "battle", DungeonGridId = 3, X = 0, Y = 0 }]
+                    DungeonGrids = [new() { DungeonGridGuid = "battle", DungeonGridId = held == null ? 3 : 4, X = 0, Y = 0 }]
                 },
                 GridBattlePowerDict = new(),
                 UserDungeonBattleCharacterDtoInfos = [new() { Guid = "c1", CurrentHpPerMill = currentHp }],
-                RewardRelicIds = null,
+                RewardRelicIds = offered,
                 UserDungeonDtoInfo = new UserDungeonBattleDtoInfo
                 {
-                    CurrentGridGuid = "battle", CurrentGridState = state, DoneRewardClearLayers = [], RelicIds = []
+                    CurrentGridGuid = "battle", CurrentGridState = state, DoneRewardClearLayers = [], RelicIds = held ?? []
                 }
             };
-            var (guardNetwork, guardFuncs) = CreateOfflineAccount(guardAuth, guardConfig, manager: guardManager, handler: (req, _) =>
+            var (guardNetwork, guardFuncs) = CreateOfflineAccount(guardAuth, guardConfig, manager: guardManager, handler: async (req, token) =>
             {
                 var path = req.RequestUri!.AbsolutePath;
                 requestedPaths.Add(path);
                 if (path.EndsWith("/badge/getCompetitionInfo"))
-                    return Task.FromResult(MsgPackReply(new GetCompetitionInfoResponse()));
+                    return MsgPackReply(new GetCompetitionInfoResponse());
                 if (path.EndsWith("/dungeonBattle/getDungeonBattleInfo"))
-                    return Task.FromResult(MsgPackReply(incompleteInfo));
+                    return MsgPackReply(incompleteInfo);
+                if (held == null && path.EndsWith("/dungeonBattle/rewardBattleReceiveRelic"))
+                {
+                    var body = MessagePackSerializer.Deserialize<RewardBattleReceiveRelicRequest>(await req.Content!.ReadAsByteArrayAsync(token));
+                    selected = body.SelectedRelicId;
+                    stopAfterReward.Cancel();
+                    return MsgPackReply(new RewardBattleReceiveRelicResponse());
+                }
+                if (held != null && path.EndsWith("/dungeonBattle/rewardBattleReinforceRelic"))
+                {
+                    var body = MessagePackSerializer.Deserialize<RewardBattleReinforceRelicRequest>(await req.Content!.ReadAsByteArrayAsync(token));
+                    selected = body.SelectedRelicId;
+                    stopAfterReward.Cancel();
+                    return MsgPackReply(new RewardBattleReinforceRelicResponse());
+                }
                 throw new InvalidDataException($"Incomplete dungeon state reached an unexpected request: {path}");
             });
             using var guardNetworkLifetime = guardNetwork;
@@ -2234,8 +2377,14 @@ static async Task CheckDungeonBattleFixes()
             guardFuncs.UserSyncData.UserCharacterDtoInfos = [];
             guardAccounts[guardFuncs.UserId] = new Account { NetworkManager = guardNetwork, Funcs = guardFuncs };
             Exception? failure = null;
-            try { await guardFuncs.AutoDungeonBattle(_ => { }, CancellationToken.None); }
+            try { await guardFuncs.AutoDungeonBattle(_ => { }, stopAfterReward.Token); }
             catch (Exception e) { failure = e; }
+            Require(selected == expected, $"Relic selection for {JsonSerializer.Serialize(new { offered, held })}: expected {expected}, got {selected}");
+            if (expected != null)
+            {
+                Require(failure == null && requestedPaths.Count == 3, $"Failed to claim one valid dungeon reward: {failure}");
+                continue;
+            }
             Require(state == DungeonBattleGridState.Selected ? failure is InvalidOperationException : failure is InvalidDataException,
                 $"Incomplete dungeon state ({state}, HP={currentHp}) did not produce a recoverable data error: {failure}");
             Require(requestedPaths.Count == 2
@@ -2350,18 +2499,26 @@ static async Task CheckGrowthHistoryAndAssetCache()
         var (network, funcs) = CreateOfflineAccount(services: sp, handler: (_, _) =>
             Task.FromResult(MsgPackReply(new GetUserDataResponse
             {
-                UserSyncData = new UserSyncData { UserStatusDtoInfo = new() { PlayerId = 1, Rank = 55 } }
+                UserSyncData = new UserSyncData
+                {
+                    UserStatusDtoInfo = new() { PlayerId = 1, Rank = 300 },
+                    EmberCollectionSyncData = new() { ReceivedRewardIdList = [11] }
+                }
             })));
         using var _n = network;
         using var _f = funcs;
         funcs.UserId = 777;
+        LoadBattleFixture(funcs.UserSyncData);
+        var expectedPower = funcs.UserSyncData.UserCharacterDtoInfos.Sum(c =>
+            BattlePowerCalculatorUtil.GetUserCharactersBattlePower(funcs.UserSyncData, [c.Guid]) + 6000);
         funcs.UserSyncData.UserStatusDtoInfo = new() { PlayerId = 1, Rank = 50 };
         await funcs.GetResponse<GetUserDataRequest, GetUserDataResponse>(new GetUserDataRequest());
         var pendingField = Field(funcs, "_growthPendingWrites");
         for (var i = 0; i < 100 && (int)pendingField.GetValue(funcs)! > 0; i++) await Task.Delay(10);
         var history = funcs.GetGrowthHistory();
         var snap = history.LastOrDefault(e => e.Kind == "Snapshot");
-        Require(snap?.Values?["Rank"] == 55, $"GrowthHistory Snapshot recorded stale pre-merge Rank ({snap?.Values?.GetValueOrDefault("Rank")}) instead of 55");
+        Require(snap?.Values?["Rank"] == 300, $"GrowthHistory Snapshot recorded stale pre-merge Rank ({snap?.Values?.GetValueOrDefault("Rank")}) instead of 300");
+        Require(snap?.Values?["BattlePower"] == expectedPower, "Snapshot must include post-merge ember rewards without team element bonuses");
     }
     finally { tempDir.Delete(true); }
 
@@ -3420,6 +3577,370 @@ static Task Check550ProtocolAndEquipment()
         Masters.SphereTable.Load(spheresBefore);
     }
     return Task.CompletedTask;
+}
+
+static async Task CheckRankUpTeams()
+{
+    Masters.CharacterTable.Load(MessagePackSerializer.ConvertFromJson("""
+        [{"Id":1,"ElementType":1,"NameKey":"[SR]"},{"Id":2,"ElementType":2,"NameKey":"[R]"},{"Id":3,"ElementType":3,"NameKey":"[SR2]"}]
+        """));
+    var sent = new List<CharacterRankUpMaterialInfo>();
+    UserSyncData nextUpdate = new()
+    {
+        UserDeckDtoInfos = [new() { DeckUseContentType = DeckUseContentType.Boss, DeckNo = 2, UserCharacterGuid1 = "newly-deployed" }]
+    };
+    var (network, funcs) = CreateOfflineAccount(handler: async (request, token) =>
+    {
+        Require(request.RequestUri!.AbsolutePath.EndsWith("/character/rankUp"), "Unexpected rank-up request");
+        var body = MessagePackSerializer.Deserialize<CharacterApi.RankUpRequest>(await request.Content!.ReadAsByteArrayAsync(token));
+        sent.AddRange(body.RankUpList);
+        var update = body.RankUpList.Single().TargetGuid == "auto" ? nextUpdate : new UserSyncData();
+        return MsgPackReply(new CharacterApi.RankUpResponse { UserSyncData = update });
+    });
+    using var networkLifetime = network;
+    using var funcsLifetime = funcs;
+    var data = funcs.UserSyncData;
+    data.UserDeckDtoInfos =
+    [
+        new() { DeckUseContentType = DeckUseContentType.Auto, DeckNo = 1, UserCharacterGuid1 = "auto" },
+        new() { DeckUseContentType = DeckUseContentType.Auto, DeckNo = 2, UserCharacterGuid5 = "auto-2" },
+        new() { DeckUseContentType = DeckUseContentType.Boss, UserCharacterGuid3 = "boss" }
+    ];
+    data.UserLevelLinkMemberDtoInfos = [new() { UserCharacterGuid = "linked" }];
+    data.UserCharacterDtoInfos =
+    [
+        new() { Guid = "spare", CharacterId = 1, RarityFlags = CharacterRarityFlags.SR, Level = 1 },
+        new() { Guid = "auto", CharacterId = 1, RarityFlags = CharacterRarityFlags.SR, Level = 1 },
+        new() { Guid = "spare-sr", CharacterId = 3, RarityFlags = CharacterRarityFlags.SR, Level = 1 },
+        new() { Guid = "newly-deployed", CharacterId = 3, RarityFlags = CharacterRarityFlags.SR, Level = 1 },
+        new() { Guid = "boss", CharacterId = 2, RarityFlags = CharacterRarityFlags.R, Level = 10 },
+        new() { Guid = "auto-2", CharacterId = 2, RarityFlags = CharacterRarityFlags.R, Level = 1 },
+        new() { Guid = "locked", CharacterId = 2, RarityFlags = CharacterRarityFlags.R, Level = 1, IsLocked = true },
+        new() { Guid = "linked", CharacterId = 2, RarityFlags = CharacterRarityFlags.R, Level = 1 },
+        new() { Guid = "spare-r", CharacterId = 2, RarityFlags = CharacterRarityFlags.R, Level = 1 }
+    ];
+    await funcs.AutoRankUpCharacter();
+    Require(sent is [{ TargetGuid: "auto", MaterialGuid1: "spare", MaterialGuid2: null },
+                     { TargetGuid: "newly-deployed", MaterialGuid1: "spare-sr", MaterialGuid2: null }],
+        "Rank-up consumed a protected character or skipped an eligible target");
+    var originalCards = data.UserCharacterDtoInfos;
+    foreach (var update in new UserSyncData[]
+    {
+        new() { DeletedCharacterGuidList = ["spare-sr"] },
+        new() { UserCharacterDtoInfos = [new() { Guid = "spare-sr", CharacterId = 3, RarityFlags = CharacterRarityFlags.SR, Level = 1, IsLocked = true }] },
+        new() { UserCharacterDtoInfos = [new() { Guid = "spare-sr", CharacterId = 3, RarityFlags = CharacterRarityFlags.SRPlus, Level = 1 }] }
+    })
+    {
+        sent.Clear();
+        data.UserCharacterDtoInfos = originalCards.ToList();
+        nextUpdate = update;
+        await funcs.AutoRankUpCharacter();
+        Require(sent is [{ TargetGuid: "auto" }], "Another group used a card removed, locked or promoted by the preceding response");
+    }
+    sent.Clear();
+    data.UserCharacterDtoInfos.RemoveAll(c => c.CharacterId != 2);
+    data.UserCharacterDtoInfos.Add(new() { Guid = "spare-r2", CharacterId = 2, RarityFlags = CharacterRarityFlags.R, Level = 1 });
+    await funcs.AutoRankUpCharacter();
+    Require(sent is [{ TargetGuid: "boss", MaterialGuid1: "spare-r", MaterialGuid2: "spare-r2" }],
+        "The boss team member should rank up using only the two spare R cards");
+}
+
+static void LoadBattleFixture(UserSyncData data)
+{
+    Masters.CharacterTable.Load(MessagePackSerializer.ConvertFromJson("""
+        [
+          {"Id":1,"NameKey":"Hero","JobFlags":1,"RarityFlags":8,"ElementType":1,
+           "BaseParameterCoefficient":{"Muscle":1,"Health":1,"Energy":1,"Intelligence":1},
+           "InitialBattleParameter":{"HP":-3,"Avoidance":-2,"HpDrain":500,"DamageEnhance":73,"CriticalDamageEnhance":250,
+                                     "PhysicalCriticalDamageRelax":14,"MagicCriticalDamageRelax":17,"DebuffResist":12}},
+          {"Id":2,"NameKey":"Second","JobFlags":1,"RarityFlags":8,"ElementType":1,"BaseParameterCoefficient":{"Muscle":1},"InitialBattleParameter":{}},
+          {"Id":3,"NameKey":"Third","JobFlags":1,"RarityFlags":8,"ElementType":1,"BaseParameterCoefficient":{"Muscle":1},"InitialBattleParameter":{}}
+        ]
+        """));
+    Masters.CharacterPotentialTable.Load(MessagePackSerializer.ConvertFromJson("""
+        [{"Id":1,"CharacterLevel":300,"CharacterSubLevel":0,"TotalBaseParameter":400},
+         {"Id":2,"CharacterLevel":300,"CharacterSubLevel":5,"TotalBaseParameter":480}]
+        """));
+    Masters.CharacterPotentialCoefficientTable.Load(MessagePackSerializer.ConvertFromJson("""
+        [{"Id":1,"InitialRarityFlags":8,"RarityFlags":512,"RarityCoefficientInfo":{"m":1,"b":0}}]
+        """));
+    Masters.PlayerRankTable.Load(MessagePackSerializer.ConvertFromJson("""
+        [{"Id":300,"Rank":300},{"Id":660,"Rank":660,"AttackPowerBonus":7,"AttackPowerPercentBonus":1000,"AvoidanceBonus":9}]
+        """));
+    Masters.EmberCollectionTable.Load(MessagePackSerializer.ConvertFromJson("""
+        [{"Id":11,"ParameterRewardInfo":{"BattleParameterChangeInfos":[{"BattleParameterType":2,"ChangeParameterType":1,"Value":3000}]}}]
+        """));
+    Masters.ElementBonusTable.Load(MessagePackSerializer.ConvertFromJson("""
+        [{"Id":1,"ConditionType":0,"Phase":1,"BattleParameterChangeInfos":[{"BattleParameterType":2,"ChangeParameterType":2,"Value":1000}]}]
+        """));
+    Masters.EquipmentTable.Load(MessagePackSerializer.ConvertFromJson("""
+        [{"Id":1,"NameKey":"Test weapon","SlotType":1,"EquipmentSetId":999,"ExclusiveEffectId":999,"EquipmentExclusiveSkillDescriptionId":999,
+          "BattleParameterChangeInfo":{"BattleParameterType":2,"ChangeParameterType":1,"Value":359}}]
+        """));
+    Masters.EquipmentReinforcementParameterTable.Load(MessagePackSerializer.ConvertFromJson("""[{"Id":1,"ReinforcementCoefficient":2}]"""));
+    Masters.EquipmentLegendSacredTreasureTable.Load(MessagePackSerializer.ConvertFromJson("""[{"Id":1,"Lv":1,"WeaponAttackPowerPercent":500}]"""));
+    Masters.EquipmentMatchlessSacredTreasureTable.Load(MessagePackSerializer.ConvertFromJson("""[{"Id":1,"Lv":1,"WeaponAttackPower":21}]"""));
+    data.UserCharacterDtoInfos =
+    [
+        new() { Guid = "a", CharacterId = 1, RarityFlags = CharacterRarityFlags.LR, Level = 1 },
+        new() { Guid = "b", CharacterId = 2, RarityFlags = CharacterRarityFlags.LR, Level = 300 },
+        new() { Guid = "c", CharacterId = 3, RarityFlags = CharacterRarityFlags.LR, Level = 300 }
+    ];
+    data.UserStatusDtoInfo = new() { Rank = 300 };
+    data.UserLevelLinkMemberDtoInfos = [new() { UserCharacterGuid = "a" }];
+    data.UserLevelLinkDtoInfo = new() { PartyLevel = 300, PartySubLevel = 5 };
+    data.UserEquipmentDtoInfos = [];
+}
+
+static Task CheckBattleParameters()
+{
+    var data = new UserSyncData();
+    LoadBattleFixture(data);
+    var hero = data.GetUserCharacterInfoByUserCharacterGuid("a")!;
+    var bonuses = BattleParameterExtension.CalcCharacterParameterInfo([], []);
+    var (basis, stats) = hero.CalcCharacterBattleParameter([], bonuses, 660);
+    Require(basis.Muscle == 120 && stats is { HP: 1197, AttackPower: 139, Avoidance: 67, DebuffResist: 12,
+            PhysicalCriticalDamageRelax: 14, MagicCriticalDamageRelax: 17 },
+        "Link sublevel, rank scaling, negative initial values or independent resistance fields were lost");
+    Require(Masters.CharacterPotentialTable.GetByLevelAndSubLevel(300, 7)?.TotalBaseParameter == 400
+        && Masters.CharacterPotentialTable.GetByLevelAndSubLevel(301, 5) == null,
+        "A missing sublevel should only fall back to sublevel zero of the same level");
+    var linked = data.UserLevelLinkDtoInfo;
+    data.UserLevelLinkDtoInfo = null;
+    Require(data.GetUserCharacterInfoByUserCharacterGuid("a") is { Level: 1, SubLevel: 0 } && data.IsLevelLinkMember("a"),
+        "Incomplete level-link data must preserve both the original level and rank-up protection");
+    data.UserLevelLinkDtoInfo = linked;
+
+    long Power() => BattlePowerCalculatorUtil.GetUserCharactersBattlePower(data, ["a"]);
+    var original = Power();
+    data.UserItemEditorMergeUserSyncData(new UserSyncData { EmberCollectionSyncData = new() { ReceivedRewardIdList = [11, 99] } });
+    Require(Power() == original + 6000, "A claimed +3000 attack ember tier should grant +6000 power, ignoring unknown tiers");
+    var weapon = new UserEquipmentDtoInfo { CharacterGuid = "a", EquipmentId = 1, SphereId1 = 999, LegendSacredTreasureLv = 999 };
+    data.UserEquipmentDtoInfos = [weapon, new() { CharacterGuid = "a", EquipmentId = 999, MatchlessSacredTreasureLv = 1 }];
+    Require(Power() == original + 6000 + 2 * 359, "Unreinforced weapon or missing sphere/equipment/set/treasure master broke the calculation");
+    weapon.ReinforcementLv = 1;
+    Require(Power() == original + 6000 + 2 * 718, "Equipment reinforcement coefficient was lost");
+    weapon.ReinforcementLv = 999;
+    weapon.LegendSacredTreasureLv = weapon.MatchlessSacredTreasureLv = 1;
+    var (_, equipped) = hero.CalcCharacterBattleParameter(data.UserEquipmentDtoInfos, bonuses, 300);
+    Require(equipped.AttackPower == 525, "Expected (120 base + 359 weapon + 21 matchless) multiplied by the 5% legend bonus");
+    return Task.CompletedTask;
+}
+
+static Task CheckDeckPower()
+{
+    var data = new UserSyncData();
+    LoadBattleFixture(data);
+    data.UserDeckDtoInfos =
+    [
+        new() { DeckUseContentType = DeckUseContentType.Auto, DeckNo = 2, UserCharacterGuid1 = "b" },
+        new() { DeckUseContentType = DeckUseContentType.Auto, DeckNo = 1, UserCharacterGuid1 = "a", UserCharacterGuid2 = "b",
+            UserCharacterGuid3 = "c", UserCharacterGuid4 = "a", UserCharacterGuid5 = "missing" }
+    ];
+    long Team(params string[] guids) => BattlePowerCalculatorUtil.GetUserCharactersBattlePower(data, guids.ToList());
+    var one = Team("a");
+    Require(one > 0 && Team("a", "a", "a", "", "missing") == one, "Repeated or missing slots increased power or triggered an element bonus");
+    var second = data.UserCharacterDtoInfos[1];
+    second.Level = 301;
+    Require(Team("b") == 0 && Team("a", "b", "c") == one + Team("c"), "Missing potential rows must not trigger an element bonus");
+    second.Level = 300;
+    second.RarityFlags = CharacterRarityFlags.SSR;
+    Require(Team("b") == 0 && Team("a", "b", "c") == one + Team("c"), "Missing rarity coefficients must not contribute to deck power");
+    second.RarityFlags = CharacterRarityFlags.LR;
+    var expected = one + Team("b") + Team("c") + 2 * (12 + 40 + 40); // three Blue characters get +10% attack
+    Require(BattlePowerCalculatorUtil.GetUserDeckBattlePower(data, DeckUseContentType.Auto) == expected
+        && BattlePowerCalculatorUtil.GetUserDeckBattlePower(data, DeckUseContentType.Auto, deckNo: 2) == Team("b")
+        && BattlePowerCalculatorUtil.GetUserDeckBattlePower(data, DeckUseContentType.Auto, deckNo: 9) == 0,
+        "Selecting a numbered deck or computing its element bonus failed");
+    data.UserDeckDtoInfos.Reverse();
+    Require(BattlePowerCalculatorUtil.GetUserDeckBattlePower(data, DeckUseContentType.Auto) == expected, "Default deck changed with response order");
+    data.UserItemEditorMergeUserSyncData(new UserSyncData
+    {
+        UserDeckDtoInfos = [new() { DeckUseContentType = DeckUseContentType.Auto, DeckNo = 2, UserCharacterGuid1 = "a" }]
+    });
+    Require(BattlePowerCalculatorUtil.GetUserDeckBattlePower(data, DeckUseContentType.Auto, deckNo: 2) == one
+        && BattlePowerCalculatorUtil.GetUserDeckBattlePower(data, DeckUseContentType.Auto) == expected,
+        "A sparse deck update changed the wrong team");
+
+    data.LockedEquipmentCharacterGuidListMap = [];
+    data.LockedUserEquipmentDtoInfoListMap = [];
+    foreach (var (content, equipmentLock) in new[]
+    {
+        (DeckUseContentType.BlueTower, LockEquipmentDeckType.ElementTowerBlue),
+        (DeckUseContentType.BattleLeagueDefense, LockEquipmentDeckType.League),
+        (DeckUseContentType.GrandBattle, LockEquipmentDeckType.GuildBattle)
+    })
+    {
+        data.UserDeckDtoInfos.Add(new() { DeckUseContentType = content, UserCharacterGuid1 = "a" });
+        data.LockedEquipmentCharacterGuidListMap[equipmentLock] = ["a"];
+        data.LockedUserEquipmentDtoInfoListMap[equipmentLock] = [new() { CharacterGuid = "a", EquipmentId = 1 }];
+        Require(BattlePowerCalculatorUtil.GetUserDeckBattlePower(data, content) == one + 718
+            && BattlePowerCalculatorUtil.GetUserDeckBattlePower(data, content, LockEquipmentDeckType.None) == one,
+            $"Equipment snapshot or explicit live equipment override failed for {content}");
+    }
+    data.UserDeckDtoInfos.Add(new() { DeckUseContentType = DeckUseContentType.FriendBattleOffense, UserCharacterGuid1 = "a" });
+    Require(BattlePowerCalculatorUtil.GetUserDeckBattlePower(data, DeckUseContentType.FriendBattleOffense) == one,
+        "Friendly battles should only use the league snapshot when enabled");
+    data.UserItemEditorMergeUserSyncData(new UserSyncData { UserFriendBattleOptionDtoInfo = new() { IsUsedLockEquipmentInOffenseParty = true } });
+    Require(BattlePowerCalculatorUtil.GetUserDeckBattlePower(data, DeckUseContentType.FriendBattleOffense) == one + 718,
+        "A friendly battle option update did not select the league snapshot");
+    data.UserItemEditorMergeUserSyncData(new UserSyncData { LockedEquipmentCharacterGuidListMap = new() { [LockEquipmentDeckType.League] = [] } });
+    Require(BattlePowerCalculatorUtil.GetUserDeckBattlePower(data, DeckUseContentType.BattleLeagueDefense) == one,
+        "Released equipment was still used after clearing the lock list");
+    data.UserStatusDtoInfo.Rank = 9999;
+    Require(Team("a") == 0, "A missing rank master should return zero power");
+    data.UserStatusDtoInfo = null;
+    Require(BattlePowerCalculatorUtil.GetUserDeckBattlePower(data, DeckUseContentType.Auto) == 0, "A missing player status should return zero power");
+    return Task.CompletedTask;
+}
+
+static async Task CheckCombatTeams()
+{
+    var auth = new Writable<AuthOption>(new() { AuthUrl = "https://offline.invalid/api/" });
+    var config = new Writable<GameConfig>(new());
+    var manager = Construct<AccountManager>(auth, config, NullLogger<AccountManager>.Instance);
+    var players = new Writable<PlayersOption>(new()
+    {
+        [1] = new PlayerOption
+        {
+            BattleLeague = new PvpOption
+            {
+                SelectStrategy = TargetSelectStrategy.LowestBattlePower,
+                CharacterFilters = [new() { CharacterId = 1, FilterStrategy = CharacterFilterStrategy.PropertyMoreThanSelf }]
+            }
+        }
+    });
+    var opponents = new List<long>();
+    var party = new List<string>();
+    var (network, funcs) = CreateOfflineAccount(auth, config, players, manager, handler: async (req, token) =>
+    {
+        var path = req.RequestUri!.AbsolutePath;
+        if (path.EndsWith("/battle/getPvpInfo"))
+            return MsgPackReply(new GetPvpInfoResponse
+            {
+                MatchingRivalList =
+                [
+                    new() { PlayerInfo = new() { PlayerId = 2 }, DefenseBattlePower = 200, UserCharacterInfoList = [new() { Guid = "opponent", CharacterId = 1 }] },
+                    new() { PlayerInfo = new() { PlayerId = 3 }, DefenseBattlePower = 400, UserCharacterInfoList = [] }
+                ]
+            });
+        if (path.EndsWith("/character/getDetailsInfo"))
+            return MsgPackReply(new CharacterApi.GetDetailsInfoResponse { CharacterDetailInfos = [new() { BattleParameter = new() { AttackPower = 200 } }] });
+        if (path.EndsWith("/battle/pvpStart"))
+        {
+            var body = MessagePackSerializer.Deserialize<PvpStartRequest>(await req.Content!.ReadAsByteArrayAsync(token));
+            opponents.Add(body.RivalPlayerId);
+            return MsgPackReply(new ApiErrorResponse { ErrorCode = ErrorCode.BattlePvpOverLegendLeagueChallengeMaxCount }, "1");
+        }
+        if (path.EndsWith("/badge/getCompetitionInfo")) return MsgPackReply(new GetCompetitionInfoResponse());
+        if (path.EndsWith("/dungeonBattle/getDungeonBattleInfo"))
+            return MsgPackReply(new GetDungeonBattleInfoResponse
+            {
+                CurrentDungeonBattleLayer = new() { LayerCount = 1, DungeonGrids = [new() { DungeonGridGuid = "fight", DungeonGridId = 3 }] },
+                GridBattlePowerDict = [],
+                UserDungeonDtoInfo = new() { CurrentGridGuid = "fight", CurrentGridState = DungeonBattleGridState.Selected, DoneRewardClearLayers = [], RelicIds = [] },
+                UserDungeonBattleCharacterDtoInfos = [new() { Guid = "a", CurrentHpPerMill = 500 }, new() { Guid = "dead" },
+                    new() { Guid = "b", CurrentHpPerMill = 500 }, new() { Guid = "b", CurrentHpPerMill = 500 },
+                    new() { Guid = "c", CurrentHpPerMill = 500 }, new() { Guid = "d", CurrentHpPerMill = 500 }, new() { Guid = "e", CurrentHpPerMill = 500 }]
+            });
+        if (path.EndsWith("/dungeonBattle/execBattle"))
+        {
+            party = MessagePackSerializer.Deserialize<ExecBattleRequest>(await req.Content!.ReadAsByteArrayAsync(token)).CharacterGuids;
+            return MsgPackReply(new ApiErrorResponse { ErrorCode = ErrorCode.DungeonBattleNotOpen }, "1");
+        }
+        throw new InvalidOperationException($"Unexpected combat request: {path}");
+    });
+    using var networkLifetime = network;
+    using var funcsLifetime = funcs;
+    network.PlayerId = 1;
+    var data = funcs.UserSyncData;
+    LoadBattleFixture(data);
+    data.UserBattlePvpDtoInfo = new();
+    data.LockedEquipmentCharacterGuidListMap = new() { [LockEquipmentDeckType.League] = ["a"] };
+    data.LockedUserEquipmentDtoInfoListMap = new() { [LockEquipmentDeckType.League] = [new() { CharacterGuid = "a", EquipmentId = 1 }] };
+    var accounts = (ConcurrentDictionary<long, Account>)Field(manager, "_accounts").GetValue(manager)!;
+    accounts[funcs.UserId] = new Account { Funcs = funcs, NetworkManager = network };
+    using var services = new ServiceCollection().AddSingleton(manager).BuildServiceProvider();
+    var field = typeof(MementoMori.Common.Services).GetField("_serviceProvider", BindingFlags.Static | BindingFlags.NonPublic)!;
+    var previous = field.GetValue(null);
+    MementoMori.Common.Services.Setup(services);
+    try
+    {
+        // Self has 479 attack in the locked set and 120 in the live set. The filter threshold is 200.
+        await funcs.PvpAuto();
+        data.LockedEquipmentCharacterGuidListMap[LockEquipmentDeckType.League] = [];
+        await funcs.PvpAuto();
+        Require(opponents.SequenceEqual([2L, 3L]), "Arena comparison used cooldown metadata instead of actual equipment locks");
+
+        Masters.DungeonBattleGridTable.Load(MessagePackSerializer.ConvertFromJson(
+            $$"""[{"Id":3,"DungeonGridType":{{(int)DungeonBattleGridType.BattleNormal}}}]"""));
+        data.UserDeckDtoInfos = [new() { DeckUseContentType = DeckUseContentType.DungeonBattle, UserCharacterGuid1 = "a", UserCharacterGuid2 = "a", UserCharacterGuid3 = "dead" }];
+        await Throws<ApiErrorException>(() => funcs.AutoDungeonBattle(_ => { }, CancellationToken.None));
+        Require(party.Count == 5 && party[0] == "a" && party.ToHashSet().SetEquals(["a", "b", "c", "d", "e"]),
+            "Duplicate slots, dead characters or duplicate reinforcements displaced an available character");
+    }
+    finally { field.SetValue(null, previous); }
+}
+
+static async Task CheckBattleViews()
+{
+    var auth = new Writable<AuthOption>(new() { Accounts = [new AccountInfo { UserId = 1 }] });
+    var config = new Writable<GameConfig>(new());
+    var manager = Construct<AccountManager>(auth, config, NullLogger<AccountManager>.Instance);
+    var (network, funcs) = CreateOfflineAccount(auth, config, manager: manager);
+    using var networkLifetime = network;
+    using var funcsLifetime = funcs;
+    funcs.UserId = 1;
+    funcs.LoginOk = true;
+    LoadBattleFixture(funcs.UserSyncData);
+    Masters.TextResourceTable.Load(MessagePackSerializer.ConvertFromJson("""
+        [{"StringKey":"[BattleParameterPercentFormat]","Text":"{0:0.0}%"}]
+        """));
+    var accounts = (ConcurrentDictionary<long, Account>)Field(manager, "_accounts").GetValue(manager)!;
+    accounts[1] = new Account { AccountInfo = auth.Value.Accounts[0], Funcs = funcs, NetworkManager = network };
+    await using var services = new ServiceCollection().AddLogging().AddSingleton(manager).AddScoped<AccountSelection>()
+        .AddSingleton<IWritableOptions<GameConfig>>(config)
+        .AddSingleton(Construct<MementoMori.WebUI.UI.AtlasManager>(config))
+        .AddSingleton<IJSRuntime, ChatJsStub>().AddSingleton<NavigationManager, ChatNavigation>()
+        .AddMudServices().BuildServiceProvider();
+    var field = typeof(MementoMori.Common.Services).GetField("_serviceProvider", BindingFlags.Static | BindingFlags.NonPublic)!;
+    var previous = field.GetValue(null);
+    MementoMori.Common.Services.Setup(services);
+    try
+    {
+        var before = BattlePowerCalculatorUtil.GetUserCharacterBattlePower(1, "a");
+        funcs.UserSyncData.EmberCollectionSyncData = new() { ReceivedRewardIdList = [11] };
+        Require(BattlePowerCalculatorUtil.GetUserCharacterBattlePower(1, funcs.UserSyncData.UserCharacterDtoInfos[0]) == before + 6000,
+            "Character page's single-character calculation omitted the ember bonus");
+        await using var renderer = new HtmlRenderer(services, NullLoggerFactory.Instance);
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var character = (await renderer.RenderComponentAsync<MementoMori.BlazorShared.Pages.Character>()).ToHtmlString();
+            var percent = 5.0.ToString("0.0") + "%";
+            Require(character.Contains($">{percent}</dd>") && character.Contains(">73</dd>"),
+                "Character stats must show HP drain as a percentage and damage enhancement as a flat value");
+            funcs.UserSyncData.UserLevelLinkDtoInfo = null;
+            funcs.UserSyncData.UserCharacterDtoInfos[0].Level = 80;
+            var partial = (await renderer.RenderComponentAsync<MementoMori.BlazorShared.Pages.Character>()).ToHtmlString();
+            Require(partial.Contains("Lv 80</span>") && partial.Contains("Hero Lv.80") && !partial.Contains("Lv 0</span>"),
+                "Partial level-link data showed level zero on the character page");
+            var weapon = new UserEquipmentDtoInfo { EquipmentId = 1, LegendSacredTreasureLv = 999, MatchlessSacredTreasureLv = 999, SphereId1 = 999 };
+            async Task<string> RenderWeapon()
+            {
+                var parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { ["EquipmentDtoInfo"] = weapon });
+                return (await renderer.RenderComponentAsync<MementoMori.BlazorShared.Components.EquipmentInfo>(parameters)).ToHtmlString();
+            }
+            var html = await RenderWeapon();
+            Require(html.Contains(">359</dd>") && !html.Contains("[EquipmentSacredTreasureBonusLabel]") && !html.Contains("[CharacterEquipmentSeriesEffect]"),
+                "Missing set, exclusive, sphere or treasure data hid the base effect or produced empty sections");
+            weapon.LegendSacredTreasureLv = 1;
+            weapon.ReinforcementLv = 1;
+            html = await RenderWeapon();
+            Require(html.Contains(">718</dd>") && html.Contains($">{percent}</strong>"),
+                "A missing matchless level hid a valid legend effect or reinforcement");
+        });
+    }
+    finally { field.SetValue(null, previous); }
 }
 
 static Task CheckExecutionLogClear()

@@ -282,11 +282,9 @@ public partial class MementoMoriFuncs
 
     internal static List<LocalRaidQuestInfo> GetOpenLocalRaidQuestPool(GetLocalRaidInfoResponse response)
     {
-        // 只选开放的任务（活动期间只选活动任务），筛完为空时退回原列表
-        var openIds = response.OpenEventLocalRaidQuestIds is { Count: > 0 } ? response.OpenEventLocalRaidQuestIds : response.OpenLocalRaidQuestIds;
-        var pool = response.LocalRaidQuestInfos?.Where(d => openIds?.Contains(d.Id) == true).ToList() ?? [];
-        if (pool.Count == 0) pool = response.LocalRaidQuestInfos?.ToList() ?? [];
-        return pool;
+        // 活动期间只选活动任务。旧响应可能省略开放列表，显式给出的列表则必须遵守。
+        var openIds = (response.OpenEventLocalRaidQuestIds is { Count: > 0 } ? response.OpenEventLocalRaidQuestIds : response.OpenLocalRaidQuestIds)?.ToHashSet();
+        return response.LocalRaidQuestInfos?.Where(quest => openIds == null || openIds.Contains(quest.Id)).ToList() ?? [];
     }
 
     internal static long SelectLocalRaidQuestId(GetLocalRaidInfoResponse response, IReadOnlyList<GameConfig.WeightedItem> rewardItems, int questLevel, int step)
@@ -311,35 +309,36 @@ public partial class MementoMoriFuncs
     {
         if (questLevel > 0)
         {
-            var pick = pool.Where(q => q.Level <= questLevel).OrderByDescending(q => q.Level).FirstOrDefault()
-                       ?? pool.OrderBy(q => q.Level).FirstOrDefault();
+            var pick = pool.Where(q => q.Level <= questLevel).OrderByDescending(q => q.Level).ThenBy(q => q.Id).FirstOrDefault()
+                       ?? pool.OrderBy(q => q.Level).ThenBy(q => q.Id).FirstOrDefault();
             if (pick != null) return pick.Id;
         }
 
-        if (rewardItems.Count == 0) return pool.OrderByDescending(d => d.Level).First().Id;
+        if (rewardItems.Count == 0) return pool.OrderByDescending(d => d.Level).ThenBy(d => d.Id).First().Id;
 
-        var maxItemCounts = GetMaxLocalRaidItemCounts(response);
-        return pool.Select(d =>
+        IReadOnlyList<UserItem> FirstRewards(LocalRaidQuestInfo quest) =>
+            response.ClearCountDict?.GetValueOrDefault(quest.Id) > 0 ? [] : quest.FirstBattleRewards ?? [];
+
+        // 固定奖励用开放关卡中的最大值。只有首通才掉落的物品，按剩余首通奖励的最大值计算。
+        var maxItemCounts = GetMaxLocalRaidItemCounts(pool.SelectMany(quest => quest.FixedBattleRewards ?? []));
+        foreach (var (key, count) in GetMaxLocalRaidItemCounts(pool.SelectMany(FirstRewards)))
+            maxItemCounts.TryAdd(key, count);
+
+        double Score(LocalRaidQuestInfo quest)
         {
-            var count = 0D;
-            var isFirst = response.ClearCountDict == null || !response.ClearCountDict.ContainsKey(d.Id);
-            foreach (var rewardItem in rewardItems)
+            var total = 0D;
+            foreach (var reward in (quest.FixedBattleRewards ?? []).Concat(FirstRewards(quest)))
             {
-                var maxCount = maxItemCounts.TryGetValue((rewardItem.ItemType, rewardItem.ItemId), out var m) && m > 0 ? m : 99999999D;
-                foreach (var reward in d.FixedBattleRewards ?? [])
+                if (!maxItemCounts.TryGetValue((reward.ItemType, reward.ItemId), out var maxCount)) continue;
+                foreach (var item in rewardItems)
                 {
-                    if (reward.IsEqual(rewardItem.ItemType, rewardItem.ItemId)) count += reward.ItemCount / maxCount * rewardItem.Weight;
-                }
-
-                if (!isFirst) continue;
-                foreach (var reward in d.FirstBattleRewards ?? [])
-                {
-                    if (reward.IsEqual(rewardItem.ItemType, rewardItem.ItemId)) count += reward.ItemCount / maxCount * rewardItem.Weight;
+                    if (reward.IsEqual(item.ItemType, item.ItemId)) total += reward.ItemCount / maxCount * item.Weight;
                 }
             }
+            return total;
+        }
 
-            return new { quest = d, count };
-        }).OrderByDescending(d => d.count).ThenByDescending(d => d.quest.Level).First().quest.Id;
+        return pool.OrderByDescending(Score).ThenByDescending(quest => quest.Level).ThenBy(quest => quest.Id).First().Id;
     }
 
     private static List<long> GetLowerQuestIds(List<LocalRaidQuestInfo> pool, long startId)
@@ -348,6 +347,8 @@ public partial class MementoMoriFuncs
         if (startQuest == null) return [];
         return pool.Where(q => q.Level < startQuest.Level)
             .OrderByDescending(q => q.Level)
+            .ThenBy(q => q.Id)
+            .DistinctBy(q => q.Level)
             .Select(q => q.Id)
             .ToList();
     }
@@ -358,27 +359,13 @@ public partial class MementoMoriFuncs
         return quest != null ? $"Lv.{quest.Level} (#{quest.Id})" : $"#{questId}";
     }
 
-    private static Dictionary<(ItemType ItemType, long ItemId), double> GetMaxLocalRaidItemCounts(GetLocalRaidInfoResponse response)
+    private static Dictionary<(ItemType ItemType, long ItemId), double> GetMaxLocalRaidItemCounts(IEnumerable<UserItem> rewards)
     {
         var maxCounts = new Dictionary<(ItemType, long), double>();
-        foreach (var quest in response.LocalRaidQuestInfos ?? [])
+        foreach (var reward in rewards)
         {
-            foreach (var reward in quest.FixedBattleRewards ?? [])
-            {
-                var key = (reward.ItemType, reward.ItemId);
-                if (!maxCounts.TryGetValue(key, out var current) || reward.ItemCount > current)
-                    maxCounts[key] = reward.ItemCount;
-            }
-        }
-
-        foreach (var quest in response.LocalRaidQuestInfos ?? [])
-        {
-            foreach (var reward in quest.FirstBattleRewards ?? [])
-            {
-                var key = (reward.ItemType, reward.ItemId);
-                if (!maxCounts.ContainsKey(key))
-                    maxCounts[key] = reward.ItemCount;
-            }
+            var key = (reward.ItemType, reward.ItemId);
+            if (reward.ItemCount > maxCounts.GetValueOrDefault(key)) maxCounts[key] = reward.ItemCount;
         }
 
         return maxCounts;

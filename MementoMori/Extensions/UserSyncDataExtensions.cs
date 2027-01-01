@@ -11,25 +11,18 @@ public static class UserSyncDataExtensions
 {
     public static UserCharacterInfo GetUserCharacterInfoByUserCharacterDtoInfo(this UserSyncData userSyncData, UserCharacterDtoInfo userCharacterDtoInfo)
     {
-        var level = userSyncData.GetLevelLinkLevel(userCharacterDtoInfo.CharacterId);
-        var subLevel = 0;
-        if (userSyncData.IsLevelLinkMember(userCharacterDtoInfo.Guid))
-            subLevel = userSyncData.UserLevelLinkDtoInfo.PartySubLevel;
-        else
-            level = userCharacterDtoInfo.Level;
-
-        var userCharacterInfo = new UserCharacterInfo
+        var linked = userSyncData.GetLinkedLevel(userCharacterDtoInfo.Guid, userCharacterDtoInfo.CharacterId);
+        return new UserCharacterInfo
         {
             Guid = userCharacterDtoInfo.Guid,
             CharacterId = userCharacterDtoInfo.CharacterId,
             Exp = userCharacterDtoInfo.Exp,
             IsLocked = userCharacterDtoInfo.IsLocked,
-            Level = level,
-            SubLevel = subLevel,
+            Level = linked?.Level ?? userCharacterDtoInfo.Level,
+            SubLevel = linked?.SubLevel ?? 0,
             PlayerId = userCharacterDtoInfo.PlayerId,
             RarityFlags = userCharacterDtoInfo.RarityFlags
         };
-        return userCharacterInfo;
     }
 
     public static UserCharacterInfo? GetUserCharacterInfoByUserCharacterGuid(this UserSyncData userSyncData, string userCharacterGuid)
@@ -51,6 +44,14 @@ public static class UserSyncDataExtensions
         return userSyncData?.UserLevelLinkMemberDtoInfos?.Exists(d => d.UserCharacterGuid == userCharacterGuid) == true;
     }
 
+    // Membership protects a card from rank-up even when a partial sync lacks the party's level.
+    public static (long Level, int SubLevel)? GetLinkedLevel(this UserSyncData? userSyncData, string characterGuid, long characterId)
+    {
+        if (userSyncData?.UserLevelLinkDtoInfo is not { PartyLevel: > 0 } link || !userSyncData.IsLevelLinkMember(characterGuid)) return null;
+        var level = userSyncData.GetLevelLinkLevel(characterId);
+        return level > 0 ? (level, link.PartySubLevel) : null;
+    }
+
     public static long GetLevelLinkLevel(this UserSyncData userSyncData, long characterId)
     {
         var byId = CharacterTable.GetById(characterId);
@@ -68,7 +69,8 @@ public static class UserSyncDataExtensions
     public static List<UserEquipmentDtoInfo> GetUserEquipmentDtoInfosByCharacterGuid(this UserSyncData userSyncData, string characterGuid,
         LockEquipmentDeckType lockEquipmentDeckType = LockEquipmentDeckType.None)
     {
-        if (userSyncData?.LockedEquipmentCharacterGuidListMap?.TryGetValue(lockEquipmentDeckType, out var guids) == true && guids?.Contains(characterGuid) == true)
+        if (lockEquipmentDeckType != LockEquipmentDeckType.None &&
+            userSyncData?.LockedEquipmentCharacterGuidListMap?.TryGetValue(lockEquipmentDeckType, out var guids) == true && guids?.Contains(characterGuid) == true)
             return userSyncData.GetLockedUserEquipmentDtoInfosByCharacterGuid(characterGuid, lockEquipmentDeckType);
 
         var userEquipmentDtoInfos = new List<UserEquipmentDtoInfo>();
@@ -104,7 +106,7 @@ public static class UserSyncDataExtensions
 
         if (string.IsNullOrEmpty(characterGuid)) return userEquipmentDtoInfos;
 
-        foreach (var userEquipmentDtoInfo in userSyncData.UserEquipmentDtoInfos.Where(d => d.CharacterGuid == characterGuid))
+        foreach (var userEquipmentDtoInfo in (userSyncData.UserEquipmentDtoInfos ?? []).Where(d => d.CharacterGuid == characterGuid))
         {
             var equipmentMb = EquipmentTable.GetById(userEquipmentDtoInfo.EquipmentId);
             if (equipmentMb != null)
@@ -149,12 +151,19 @@ public static class UserSyncDataExtensions
             .ToList();
     }
 
+    // A deck is keyed by both content and number. Older responses may omit DeckNo (zero).
+    internal static UserDeckDtoInfo? GetUserDeck(this UserSyncData userSyncData, DeckUseContentType contentType, int? deckNo = null)
+    {
+        var decks = userSyncData.UserDeckDtoInfos?.Where(deck => deck.DeckUseContentType == contentType);
+        return deckNo.HasValue ? decks?.FirstOrDefault(deck => deck.DeckNo == deckNo) : decks?.MinBy(deck => deck.DeckNo);
+    }
+
     public static List<UserCharacterDtoInfo> GetDeckUserCharacterDtoInfos(this UserSyncData userSyncData, DeckUseContentType deckUseContentType)
     {
-        var userDeckDtoInfo = userSyncData.UserDeckDtoInfos.Find(d => d.DeckUseContentType == deckUseContentType);
+        var userDeckDtoInfo = userSyncData.GetUserDeck(deckUseContentType);
         if (userDeckDtoInfo == null) return new List<UserCharacterDtoInfo>();
 
         var guids = userDeckDtoInfo.GetUserCharacterGuids();
-        return userSyncData.UserCharacterDtoInfos.Where(d => guids.Contains(d.Guid)).ToList();
+        return userSyncData.UserCharacterDtoInfos?.Where(d => guids.Contains(d.Guid)).ToList() ?? [];
     }
 }
