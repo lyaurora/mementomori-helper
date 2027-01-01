@@ -225,7 +225,7 @@ Times are in the server time of the account's world and can be changed under **O
 - Mission and medal rewards (including EventPortal missions and completed Union Mission panels/point rewards), rental raid share rewards, Popularity Vote cumulative rewards and Gear Synchro mission rewards
 - Book Sort Auto Clean (switch, off by default): runs automatically during active Book Sort events using each account's settings and claims event missions
 - Use Normal Items (switch, on by default), free invoke (switch, on by default)
-- Character Awaken (switch, on by default): R to R+ and SR to SR+; locked and level-linked characters are never used as material
+- Character Awaken (on by default) upgrades R to R+ and SR to SR+. Locked characters, Level Link members and members of any Boss Battle or Auto Battle team can only be awakening targets.
 
 ### Reward Claim Job
 
@@ -241,7 +241,7 @@ These are on the **Options** page. Changes save automatically and the card title
 
 ### Battle League, Legend League
 
-The opponent strategy can be random (default), lowest or highest battle power. You can exclude player IDs and filter by character: exclude opponents who have a certain character, or whose character has a higher chosen stat than yours.
+The opponent strategy can be random (default), lowest or highest battle power. You can exclude specific player IDs, opponents with a particular character, or opponents whose character has a higher chosen stat than yours. The comparison prefers the copy on your offensive team for that league and uses its locked arena equipment when available.
 
 ### Temple of Illusions
 
@@ -255,7 +255,7 @@ When quest level is 0, it picks among the open quests by reward weight (during e
 
 $$score=\sum weight\times\frac{count}{count_{max}}$$
 
-$count$ is the quest's reward count (plus the first-clear reward if not cleared yet) and $count_{max}$ is the maximum reward of that item. The highest score wins, then the higher level.
+$count$ includes the fixed reward and any unclaimed first-clear reward. For each item, $count_{max}$ is the largest fixed reward among eligible quests. For items awarded only on first clear, it is the largest remaining first-clear reward. Ties favor the higher level, then the lower quest ID.
 
 ### Book Sort Auto Clean
 
